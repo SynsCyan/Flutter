@@ -3,14 +3,13 @@
 // - 시간을 재서 IntroPainter에게 "지금 몇 초야"를 알려 줘요.
 // - 인트로 중에 화면을 누르면 연출을 건너뛰어요.
 // - 오른쪽 위 EN/KO 버튼을 누르면 제목이 WICK <-> 심지로 바뀌어요.
-// - 인트로가 끝난 뒤 START를 누르면 "준비 중(COMING SOON)" 안내가 떠요.
+// - 인트로가 끝난 뒤 START를 누르면 게임 시작 화면(StartGamePage)으로 가요.
 //   (글자는 모두 도트로 직접 그려서, 글꼴 파일이 없어도 돼요.)
-import 'dart:async';
-
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../start_game/start_game_page.dart';
 import 'intro_painter.dart';
 import 'intro_timeline.dart';
 
@@ -26,11 +25,9 @@ class _IntroScreenState extends State<IntroScreen>
   late final Ticker _ticker;
   double _t = 0;
   double _skip = 0; // 건너뛰기를 누르면 이만큼 시간을 앞당겨요
-  bool _showNotice = false;
 
   /// 폰(브라우저) 언어가 한국어면 "심지", 아니면 "WICK"으로 시작해요.
   late bool _english;
-  Timer? _noticeTimer;
   final FocusNode _focus = FocusNode();
 
   @override
@@ -47,7 +44,6 @@ class _IntroScreenState extends State<IntroScreen>
   @override
   void dispose() {
     _ticker.dispose();
-    _noticeTimer?.cancel();
     _focus.dispose();
     super.dispose();
   }
@@ -60,11 +56,9 @@ class _IntroScreenState extends State<IntroScreen>
   }
 
   void _pressStart() {
-    _noticeTimer?.cancel();
-    setState(() => _showNotice = true);
-    _noticeTimer = Timer(const Duration(milliseconds: 1800), () {
-      if (mounted) setState(() => _showNotice = false);
-    });
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const StartGamePage()),
+    );
   }
 
   void _onTap(Offset position, Size size) {
@@ -112,7 +106,6 @@ class _IntroScreenState extends State<IntroScreen>
                 child: CustomPaint(
                   painter: IntroPainter(
                     t: _t,
-                    showNotice: _showNotice,
                     english: _english,
                   ),
                 ),

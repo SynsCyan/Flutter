@@ -51,7 +51,6 @@ class TitlePlacement {
 class IntroPainter extends CustomPainter {
   IntroPainter({
     required this.t,
-    this.showNotice = false,
     this.english = false,
   });
 
@@ -59,9 +58,6 @@ class IntroPainter extends CustomPainter {
 
   /// true면 영어 제목 "WICK", false면 한국어 제목 "심지"
   final bool english;
-
-  /// START를 눌러서 "준비 중" 안내를 보여 줄 때 true
-  final bool showNotice;
 
   static ui.Image? _sceneImage;
 
@@ -148,21 +144,9 @@ class IntroPainter extends CustomPainter {
         const Color(0xFFA99CCC),
       );
     }
-
-    // 6) START를 누르면 뜨는 "준비 중" 상자 (게임 화면은 다음 단계에서 만들어요)
-    if (showNotice) {
-      const text = 'COMING SOON';
-      final w = smallTextWidth(text) + 16;
-      final bx = 127 - w ~/ 2; // 묘지 문 가운데
-      const by = 46;
-      pc.rect(bx - 1, by - 1, w + 2, 17, const Color(0xFF05040A));
-      pc.rect(bx, by, w, 15, const Color(0xFFF2B35E));
-      pc.rect(bx + 1, by + 1, w - 2, 13, const Color(0xFF0B0A18));
-      drawSmallText(pc, text, bx + 8, by + 5, const Color(0xFFFFEBC0));
-    }
     canvas.restore();
 
-    // 7) 휴대폰을 세로로 들고 있으면, 그림 아래에 "가로로 돌려 보세요" 안내
+    // 6) 휴대폰을 세로로 들고 있으면, 그림 아래에 "가로로 돌려 보세요" 안내
     if (size.height > size.width && t >= IntroTimeline.done) {
       const hint = 'TURN YOUR PHONE SIDEWAYS';
       final hs = layout.scale < 1 ? 1.0 : layout.scale;
@@ -274,6 +258,5 @@ class IntroPainter extends CustomPainter {
   @override
   bool shouldRepaint(IntroPainter oldDelegate) =>
       oldDelegate.t != t ||
-      oldDelegate.showNotice != showNotice ||
       oldDelegate.english != english;
 }
