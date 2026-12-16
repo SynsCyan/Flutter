@@ -1,8 +1,9 @@
 // 앱의 시작점: 앱을 켜면 인트로 화면부터 보여 줘요.
+// 화면끼리 오가는 길(동선)은 presentation/app_routes.dart에 모아 뒀어요.
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'presentation/intro/intro_screen.dart';
+import 'presentation/app_routes.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,10 +20,11 @@ class WickApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       title: '심지: 라이트 키퍼',
       debugShowCheckedModeBanner: false,
-      home: IntroScreen(),
+      initialRoute: AppRoutes.intro,
+      routes: AppRoutes.table,
     );
   }
 }
