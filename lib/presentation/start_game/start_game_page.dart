@@ -1,7 +1,7 @@
 // presentation 계층: 게임 시작 화면
 //
-// 지금은 진짜 게임 대신 [성공] 버튼만 있어요.
-// [성공]을 누르면 다른 화면을 모두 닫고 홈 화면으로 돌아가요.
+// [성공]을 누르면 1층 첫 방(무기방)에서 게임이 시작돼요.
+// (게임 화면이 이 화면을 대신해서, 뒤로 가기를 눌러도 여기로 돌아오지 않아요.)
 import 'package:material_ui/material_ui.dart';
 
 import '../app_routes.dart';
@@ -45,11 +45,12 @@ class _StartGamePageState extends State<StartGamePage> {
             return Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text('게임 진행 중... (진짜 게임은 다음 단계에서 만들어요)'),
+                const Text('1층으로 내려갈 준비가 됐어요'),
                 const SizedBox(height: 16),
                 FilledButton(
                   key: const Key('start_game_success_button'),
-                  onPressed: () => AppRoutes.goHome(context),
+                  onPressed: () => Navigator.of(context)
+                      .pushReplacementNamed(AppRoutes.game),
                   child: const Text('[성공]'),
                 ),
               ],

@@ -1,0 +1,74 @@
+// presentation 계층: 오른쪽 위 작은 층 지도(미니맵)
+//
+// 가 본 방만 보여요. 등불 기름이 70 이상이면 지금 방의 옆방 종류까지 미리 보여요.
+import 'package:material_ui/material_ui.dart';
+
+import '../../application/game/floor_run.dart';
+import '../../domain/game/floor_map.dart';
+import '../../domain/game/geometry.dart';
+import 'palette.dart';
+
+class MiniMap extends StatelessWidget {
+  final FloorRun run;
+  final double cell;
+  const MiniMap({super.key, required this.run, this.cell = 9});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = FloorMap.gridSize * cell;
+    return SizedBox(width: s, height: s, child: CustomPaint(painter: _MiniMapPainter(run, cell)));
+  }
+}
+
+class _MiniMapPainter extends CustomPainter {
+  final FloorRun run;
+  final double cell;
+  _MiniMapPainter(this.run, this.cell);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final peek = run.lantern.oil >= 70;
+    final shown = <Cell>{};
+    for (final r in run.map.rooms.values) {
+      if (r.visited) shown.add(r.cell);
+    }
+    if (peek) {
+      for (final d in run.room.doors) {
+        shown.add(run.room.cell.step(d));
+      }
+    }
+    final link = Paint()..color = const Color(0x88A0A8C0)..strokeWidth = 1.5;
+    for (final c in shown) {
+      final r = run.map.rooms[c]!;
+      for (final d in r.doors) {
+        if (d == Dir.right || d == Dir.down) {
+          final n = c.step(d);
+          if (shown.contains(n)) {
+            canvas.drawLine(_center(c), _center(n), link);
+          }
+        }
+      }
+    }
+    for (final c in shown) {
+      final r = run.map.rooms[c]!;
+      final rect = Rect.fromCenter(center: _center(c), width: cell * 0.7, height: cell * 0.7);
+      Color color;
+      if (r == run.room) {
+        color = WickColors.retriever;
+      } else if (!r.visited) {
+        color = const Color(0x66A0A8C0);
+      } else {
+        color = r.cleared ? const Color(0xFF7D86A3) : const Color(0xFF4B556E);
+      }
+      canvas.drawRect(rect, Paint()..color = color);
+      if (r.type == RoomType.boss && (r.visited || peek)) {
+        canvas.drawRect(rect.deflate(cell * 0.18), Paint()..color = WickColors.danger);
+      }
+    }
+  }
+
+  Offset _center(Cell c) => Offset((c.x + 0.5) * cell, (c.y + 0.5) * cell);
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}

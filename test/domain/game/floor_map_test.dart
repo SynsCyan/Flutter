@@ -1,0 +1,75 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hello_world/domain/game/floor_map.dart';
+import 'package:hello_world/domain/game/geometry.dart';
+import 'package:hello_world/domain/game/room_layout.dart';
+
+void main() {
+  test('같은 시드는 같은 지도', () {
+    final a = FloorGenerator.generate(seed: 42);
+    final b = FloorGenerator.generate(seed: 42);
+    expect(a.rooms.keys.toSet(), b.rooms.keys.toSet());
+    expect(a.boss.cell, b.boss.cell);
+  });
+
+  test('시드 200개: 방 9개(무기방+8), 모두 이어짐, 보스는 먼 막다른 방', () {
+    for (var seed = 0; seed < 200; seed++) {
+      final m = FloorGenerator.generate(seed: seed);
+      expect(m.rooms.length, 9, reason: 'seed $seed');
+      expect(m.start.type, RoomType.weapon);
+      expect(m.isFullyConnected, isTrue);
+      final bosses = m.rooms.values.where((r) => r.type == RoomType.boss);
+      expect(bosses.length, 1);
+      expect(m.boss.doors.length, 1, reason: '보스방은 막다른 방');
+      final dist = m.distancesFromStart();
+      final far = dist.values.reduce((a, b) => a > b ? a : b);
+      final deadEndMax = m.rooms.values
+          .where((r) => r.doors.length == 1 && r.cell != FloorMap.startCell)
+          .map((r) => dist[r.cell]!)
+          .reduce((a, b) => a > b ? a : b);
+      expect(dist[m.boss.cell], deadEndMax);
+      expect(far, greaterThanOrEqualTo(dist[m.boss.cell]!));
+      // 문은 항상 양쪽에 짝이 있어요.
+      for (final r in m.rooms.values) {
+        for (final d in r.doors) {
+          expect(m.rooms[r.cell.step(d)]!.doors, contains(d.opposite));
+        }
+      }
+    }
+  });
+
+  test('방 크기: 무기방 11×7, 묘지 방 15×9, 보스방 19×13', () {
+    expect(RoomLayout.sizeFor(RoomType.weapon), (w: 11, h: 7));
+    expect(RoomLayout.sizeFor(RoomType.graveyard), (w: 15, h: 9));
+    expect(RoomLayout.sizeFor(RoomType.boss), (w: 19, h: 13));
+  });
+
+  test('묘지 방 틀은 모두 15×9이고 가운데 길이 막히지 않아요', () {
+    for (final t in RoomLayout.graveyardTemplates) {
+      expect(t.length, 9);
+      for (final row in t) {
+        expect(row.length, 15);
+      }
+      for (var x = 1; x < 14; x++) {
+        expect(t[4][x], isNot('G'));
+      }
+      for (var y = 1; y < 8; y++) {
+        expect(t[y][7], isNot('G'));
+      }
+    }
+    for (final row in RoomLayout.bossTemplate) {
+      expect(row.length, 19);
+    }
+  });
+
+  test('문은 이어진 쪽 벽 한가운데에 생겨요', () {
+    final node = RoomNode(const Cell(3, 3), RoomType.graveyard)
+      ..doors.addAll([Dir.left, Dir.up]);
+    for (var v = 0; v < 8; v++) {
+      final l = RoomLayout.build(node, variant: v);
+      expect(l.tileAt(0, 4), Tile.door);
+      expect(l.tileAt(7, 0), Tile.door);
+      expect(l.tileAt(14, 4), Tile.wall);
+      expect(l.spawns, isNotEmpty);
+    }
+  });
+}
