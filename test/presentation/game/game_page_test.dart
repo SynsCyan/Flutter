@@ -24,17 +24,18 @@ void main() {
     expect(find.text('일시정지'), findsNothing);
   });
 
-  testWidgets('게임 시작 [성공]을 누르면 1층 게임이 열려요', (tester) async {
+  testWidgets('메인에서 게임 시작을 누르면 바로 1층 게임이 열려요', (tester) async {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final routes = Map.of(AppRoutes.table)
       ..[AppRoutes.game] = (_) => GamePage(seed: 3, vault: MemoryAshVault());
-    await tester.pumpWidget(MaterialApp(initialRoute: AppRoutes.startGame, routes: routes));
+    await tester.pumpWidget(MaterialApp(initialRoute: AppRoutes.main, routes: routes));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('[성공]'));
+    await tester.tap(find.byKey(const Key('main_start_game_button')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1000));
     expect(find.byType(GamePage), findsOneWidget);
+    expect(find.text('[성공]'), findsNothing);
   });
 }
