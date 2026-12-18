@@ -15,6 +15,7 @@ import '../../domain/game/geometry.dart';
 import '../../domain/game/lantern.dart';
 import '../../domain/game/luck.dart';
 import '../../domain/game/room_layout.dart';
+import '../../domain/game/relic.dart';
 import '../../domain/game/souls.dart';
 import '../../domain/game/special_rooms.dart';
 import '../../domain/game/tuning.dart';
@@ -103,6 +104,12 @@ class FloorRun implements EnemyWorld {
   Altar? altar;
   Vec? altarPos;
   int ashCarried = 0;
+
+  /// 이번 판에 모은 유물.
+  final Set<Relic> relics = {};
+
+  /// 마지막으로 얻은 유물(화면에 설명을 잠깐 보여 줄 때 써요).
+  Relic? lastRelic;
   int ashLostOnDeath = 0;
   RunPhase phase = RunPhase.playing;
   bool doorsOpen = true;
@@ -437,7 +444,7 @@ class FloorRun implements EnemyWorld {
     }
   }
 
-  /// 보물방 상자: 기름 +40과 재 5 (유물이 정해지기 전 기본값).
+  /// 보물방 상자: 기름 +40과 재 5, 그리고 아직 없는 예시 유물 하나.
   /// 함정 방 보상 상자: 기름 +30 또는 재 5 중 하나(50:50, 기본값).
   void _openChest() {
     room.lootTaken = true;
@@ -446,6 +453,13 @@ class FloorRun implements EnemyWorld {
       lantern.refill(Tuning.treasureOil);
       ashCarried += Tuning.treasureAsh;
       texts.add(FloatingText('기름 +${Tuning.treasureOil.toInt()} · 재 +${Tuning.treasureAsh}', at, ttl: 1.5));
+      final relic = Relic.roll(rng, relics);
+      if (relic != null) {
+        relics.add(relic);
+        relic.apply(lantern, souls);
+        lastRelic = relic;
+        texts.add(FloatingText('유물: ${relic.koreanName}', at - const Vec(0, 22), ttl: 2));
+      }
     } else if (rng.nextBool()) {
       lantern.refill(Tuning.trapChestOil);
       texts.add(FloatingText('기름 +${Tuning.trapChestOil.toInt()}', at, ttl: 1.5));
@@ -500,7 +514,7 @@ class FloorRun implements EnemyWorld {
   bool canBuy(ShopItem item) {
     if (ashCarried < item.price) return false;
     return switch (item) {
-      ShopItem.oil => lantern.oil < Tuning.oilMax,
+      ShopItem.oil => !lantern.isFull,
       ShopItem.soulShard => souls.current < souls.max,
     };
   }

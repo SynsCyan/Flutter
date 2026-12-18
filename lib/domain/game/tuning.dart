@@ -73,4 +73,9 @@ class Tuning {
   static const int shopOilPrice = 10; // 재 10 = 기름 +50
   static const int shopOilAmount = 50;
   static const int shopSoulPrice = 15; // 재 15 = 영혼 1칸 회복
+
+  // 유물 (데모 예시 3개, 기본값)
+  static const double thickWickDrainCut = 0.15; // 두꺼운 심지: 기름 닳는 속도 -15%
+  static const double bigOilCanBonus = 10; // 큰 기름통: 기름 최대치 +10
+  static const int pilgrimHeartSouls = 1; // 순례자의 심장: 영혼 최대 +1칸
 }

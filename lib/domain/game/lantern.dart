@@ -11,7 +11,15 @@ class Lantern {
   int fearStacks = 0;
   double _fearTimer = 0;
 
+  /// 기름 최대치. 유물 '큰 기름통'이 늘려요.
+  double maxOil = Tuning.oilMax;
+
+  /// 기름이 닳는 배율. 유물 '두꺼운 심지'가 줄여요.
+  double drainScale = 1;
+
   Lantern({this.oil = Tuning.oilMax});
+
+  bool get isFull => oil >= maxOil;
 
   bool get isEmpty => oil <= 0;
 
@@ -29,8 +37,8 @@ class Lantern {
   /// 시간이 흐를 때 불러요. 공포 스택 때문에 영혼을 잃어야 하면 true를 돌려줘요.
   bool tick(double dt, {double drainMultiplier = 1}) {
     if (oil > 0) {
-      oil = (oil - Tuning.oilDrainPerSecond * drainMultiplier * dt)
-          .clamp(0, Tuning.oilMax);
+      oil = (oil - Tuning.oilDrainPerSecond * drainMultiplier * drainScale * dt)
+          .clamp(0, maxOil);
       return false;
     }
     _fearTimer += dt;
@@ -48,12 +56,12 @@ class Lantern {
   /// 기름 채우기. 조금이라도 채우면 공포 스택이 사라져요.
   void refill(double amount) {
     if (amount <= 0) return;
-    oil = (oil + amount).clamp(0, Tuning.oilMax);
+    oil = (oil + amount).clamp(0, maxOil);
     fearStacks = 0;
     _fearTimer = 0;
   }
 
-  void fill() => refill(Tuning.oilMax);
+  void fill() => refill(maxOil);
 
   /// 불꽃 던지기. 기름이 모자라면 false.
   bool spendForFlame() {

@@ -4,6 +4,7 @@ import 'package:hello_world/application/game/floor_run.dart';
 import 'package:hello_world/application/game/game_input.dart';
 import 'package:hello_world/domain/game/floor_map.dart';
 import 'package:hello_world/domain/game/geometry.dart';
+import 'package:hello_world/domain/game/relic.dart';
 import 'package:hello_world/domain/game/room_layout.dart';
 import 'package:hello_world/domain/game/special_rooms.dart';
 import 'package:hello_world/domain/game/tuning.dart';
@@ -60,7 +61,7 @@ void idle(FloorRun run, double seconds) {
 }
 
 void main() {
-  test('보물방: 상자를 열면 기름 +40과 재 5, 한 번만', () {
+  test('보물방: 상자를 열면 기름 +40과 재 5, 예시 유물 하나, 한 번만', () {
     final run = FloorRun.start(seed: 3);
     goToRoom(run, RoomType.treasure);
     expect(run.enemies, isEmpty);
@@ -70,7 +71,9 @@ void main() {
     run.player.pos = run.chestPos! + const Vec(0, 14);
     expect(run.specialAction, SpecialAction.select);
     run.update(1 / 60, GameInput()..pressSpecial());
-    expect(run.lantern.oil, closeTo(30 + Tuning.treasureOil, 0.1));
+    expect(run.relics, hasLength(1), reason: '예시 유물 하나가 나와요');
+    final bonus = run.relics.contains(Relic.bigOilCan) ? Tuning.bigOilCanBonus : 0;
+    expect(run.lantern.oil, closeTo(30 + Tuning.treasureOil + bonus, 0.1));
     expect(run.ashCarried, ash + Tuning.treasureAsh);
     expect(run.chestPos, isNull, reason: '열린 상자는 다시 못 열어요');
     expect(run.specialAction, SpecialAction.dodge);
