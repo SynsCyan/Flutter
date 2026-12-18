@@ -17,6 +17,9 @@ class Lantern {
   /// 기름이 닳는 배율. 유물 '두꺼운 심지'가 줄여요.
   double drainScale = 1;
 
+  /// 시야에 더하는 칸 수. 유물 '유리 갓'이 늘려요.
+  double visionBonus = 0;
+
   Lantern({this.oil = Tuning.oilMax});
 
   bool get isFull => oil >= maxOil;
@@ -24,7 +27,9 @@ class Lantern {
   bool get isEmpty => oil <= 0;
 
   /// 지금 보이는 거리(칸).
-  double get visionTiles {
+  double get visionTiles => _baseVisionTiles + visionBonus;
+
+  double get _baseVisionTiles {
     if (oil >= 70) return 3;
     if (oil >= 30) return 2.5;
     if (oil > 0) return 1.5;

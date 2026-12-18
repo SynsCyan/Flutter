@@ -73,10 +73,38 @@ void main() {
     run.update(1 / 60, GameInput()..pressSpecial());
     expect(run.relics, hasLength(1), reason: '예시 유물 하나가 나와요');
     final bonus = run.relics.contains(Relic.bigOilCan) ? Tuning.bigOilCanBonus : 0;
+    // 재 주머니는 상자의 재를 받은 다음에 얻으니, 이 상자의 재는 그대로 5예요.
     expect(run.lantern.oil, closeTo(30 + Tuning.treasureOil + bonus, 0.1));
     expect(run.ashCarried, ash + Tuning.treasureAsh);
     expect(run.chestPos, isNull, reason: '열린 상자는 다시 못 열어요');
     expect(run.specialAction, SpecialAction.dodge);
+  });
+
+  test('재를 모으는 주머니: 재 1개씩 5번 주우면 6개', () {
+    final run = FloorRun.start(seed: 3);
+    Relic.ashPouch.apply(run.lantern, run.souls, run.boosts);
+    final ash = run.ashCarried;
+    for (var i = 0; i < 5; i++) {
+      run.drops.add(Drop(DropKind.ash, run.player.pos, 1));
+      run.update(1 / 60, GameInput());
+    }
+    expect(run.ashCarried, ash + 6);
+  });
+
+  test('가벼운 장화: 같은 시간에 8% 더 멀리 가요', () {
+    double walk(bool boots) {
+      final run = FloorRun.start(seed: 3);
+      if (boots) Relic.lightBoots.apply(run.lantern, run.souls, run.boosts);
+      final start = run.player.pos;
+      final input = GameInput()..move = const Vec(1, 0);
+      for (var i = 0; i < 10; i++) {
+        run.update(1 / 60, input);
+      }
+      return run.player.pos.distanceTo(start);
+    }
+
+    final plain = walk(false);
+    expect(walk(true), closeTo(plain * 1.08, 0.01));
   });
 
   test('올빼미 상점: 대화하면 상점 창, 재 10 = 기름 +50, 재 15 = 영혼 1칸', () {

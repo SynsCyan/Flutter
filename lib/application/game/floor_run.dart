@@ -110,6 +110,12 @@ class FloorRun implements EnemyWorld {
 
   /// 마지막으로 얻은 유물(화면에 설명을 잠깐 보여 줄 때 써요).
   Relic? lastRelic;
+
+  /// 유물이 바꾸는 이동속도·재 배율.
+  final RelicBoosts boosts = RelicBoosts();
+
+  /// 재 배율로 생긴 소수점 부분(예: 1.2개 중 0.2)을 모아 뒀다가 1이 되면 줘요.
+  double _ashFraction = 0;
   int ashLostOnDeath = 0;
   RunPhase phase = RunPhase.playing;
   bool doorsOpen = true;
@@ -269,7 +275,7 @@ class FloorRun implements EnemyWorld {
     } else {
       var m = input.move;
       if (m.length > 1) m = m.normalized;
-      var speed = stats.moveTilesPerSecond * tileSize;
+      var speed = stats.moveTilesPerSecond * tileSize * boosts.moveScale;
       if (_onPuddle(p.pos)) speed *= 0.5; // 촛농을 밟으면 느려져요
       delta = m * (speed * dt);
       if (m.length > 0.15) p.facing = m.normalized;
@@ -451,12 +457,12 @@ class FloorRun implements EnemyWorld {
     final at = player.pos - const Vec(0, 12);
     if (room.type == RoomType.treasure) {
       lantern.refill(Tuning.treasureOil);
-      ashCarried += Tuning.treasureAsh;
-      texts.add(FloatingText('기름 +${Tuning.treasureOil.toInt()} · 재 +${Tuning.treasureAsh}', at, ttl: 1.5));
+      final ash = _gainAsh(Tuning.treasureAsh);
+      texts.add(FloatingText('기름 +${Tuning.treasureOil.toInt()} · 재 +$ash', at, ttl: 1.5));
       final relic = Relic.roll(rng, relics);
       if (relic != null) {
         relics.add(relic);
-        relic.apply(lantern, souls);
+        relic.apply(lantern, souls, boosts);
         lastRelic = relic;
         texts.add(FloatingText('유물: ${relic.koreanName}', at - const Vec(0, 22), ttl: 2));
       }
@@ -464,9 +470,19 @@ class FloorRun implements EnemyWorld {
       lantern.refill(Tuning.trapChestOil);
       texts.add(FloatingText('기름 +${Tuning.trapChestOil.toInt()}', at, ttl: 1.5));
     } else {
-      ashCarried += Tuning.trapChestAsh;
-      texts.add(FloatingText('재 +${Tuning.trapChestAsh}', at, ttl: 1.5));
+      final ash = _gainAsh(Tuning.trapChestAsh);
+      texts.add(FloatingText('재 +$ash', at, ttl: 1.5));
     }
+  }
+
+  /// 재를 얻어요. 유물 '재를 모으는 주머니'가 있으면 20% 더 받아요.
+  /// 얻은 개수를 돌려줘요.
+  int _gainAsh(int amount) {
+    final total = amount * boosts.ashScale + _ashFraction;
+    final whole = (total + 1e-9).floor(); // 0.2를 5번 더하면 0.9999…가 될 수 있어서 아주 조금 더해요
+    _ashFraction = total - whole;
+    ashCarried += whole;
+    return whole;
   }
 
   // ───────────────────────── 함정 방 ─────────────────────────
@@ -740,7 +756,7 @@ class FloorRun implements EnemyWorld {
         lantern.refill(d.amount.toDouble());
         texts.add(FloatingText('기름 +${d.amount}', player.pos - const Vec(0, 12)));
       case DropKind.ash:
-        ashCarried += d.amount;
+        _gainAsh(d.amount);
       case DropKind.soulShard:
         souls.heal(d.amount);
         texts.add(FloatingText('영혼 +${d.amount}', player.pos - const Vec(0, 12)));

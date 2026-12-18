@@ -1,4 +1,4 @@
-// 유물: 데모 예시 3개
+// 유물: 데모 예시 6개
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +11,7 @@ void main() {
   test('두꺼운 심지: 기름이 15% 느리게 닳아요', () {
     final plain = Lantern();
     final wick = Lantern();
-    Relic.thickWick.apply(wick, Souls(5));
+    Relic.thickWick.apply(wick, Souls(5), RelicBoosts());
     plain.tick(10);
     wick.tick(10);
     expect(Tuning.oilMax - plain.oil, closeTo(Tuning.oilDrainPerSecond * 10, 0.001));
@@ -20,7 +20,7 @@ void main() {
 
   test('큰 기름통: 최대치 +10, 그만큼 채워 줘요', () {
     final l = Lantern();
-    Relic.bigOilCan.apply(l, Souls(5));
+    Relic.bigOilCan.apply(l, Souls(5), RelicBoosts());
     expect(l.maxOil, Tuning.oilMax + 10);
     expect(l.oil, Tuning.oilMax + 10);
     expect(l.isFull, isTrue);
@@ -31,15 +31,36 @@ void main() {
 
   test('순례자의 심장: 영혼 최대 +1칸, 1칸 채워 줘요', () {
     final s = Souls(5)..loseOne();
-    Relic.pilgrimHeart.apply(Lantern(), s);
+    Relic.pilgrimHeart.apply(Lantern(), s, RelicBoosts());
     expect(s.max, 6);
     expect(s.current, 5);
+  });
+
+  test('유리 갓: 기름 양과 상관없이 시야 +0.5칸', () {
+    final l = Lantern();
+    Relic.glassShade.apply(l, Souls(5), RelicBoosts());
+    expect(l.visionTiles, 3.5);
+    l.oil = 0;
+    expect(l.visionTiles, 1.5);
+  });
+
+  test('가벼운 장화: 이동속도 배율 1.08', () {
+    final b = RelicBoosts();
+    Relic.lightBoots.apply(Lantern(), Souls(5), b);
+    expect(b.moveScale, closeTo(1.08, 1e-9));
+    expect(b.ashScale, 1);
+  });
+
+  test('재를 모으는 주머니: 얻는 재 배율 1.2', () {
+    final b = RelicBoosts();
+    Relic.ashPouch.apply(Lantern(), Souls(5), b);
+    expect(b.ashScale, closeTo(1.2, 1e-9));
   });
 
   test('이미 가진 유물은 다시 안 나와요', () {
     final rng = Random(1);
     final owned = <Relic>{};
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < Relic.values.length; i++) {
       final r = Relic.roll(rng, owned);
       expect(r, isNotNull);
       expect(owned.add(r!), isTrue);
