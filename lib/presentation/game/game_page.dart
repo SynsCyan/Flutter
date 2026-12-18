@@ -17,7 +17,7 @@ import '../../infrastructure/game/prefs_ash_vault.dart';
 import '../app_routes.dart';
 import 'figurine_painter.dart';
 import 'keyboard_controls.dart';
-import 'mini_map.dart';
+import 'hud_panels.dart';
 import 'palette.dart';
 import 'touch_controls.dart';
 import 'wick_game.dart';
@@ -83,8 +83,22 @@ class _GamePageState extends State<GamePage> {
     final phase = _run.phase;
     return Scaffold(
       backgroundColor: WickColors.night,
-      body: Stack(children: [
-        Positioned.fill(child: GameWidget(game: _game, autofocus: false)),
+      body: LayoutBuilder(builder: (context, box) {
+        final hud = HudLayout(Size(box.maxWidth, box.maxHeight));
+        return Stack(children: [
+        // 양옆 판 바탕, 가운데 게임 화면(방 하나 = 화면 하나)
+        Positioned.fill(child: HudPanelBackground(layout: hud)),
+        Positioned.fromRect(rect: hud.game, child: GameWidget(game: _game, autofocus: false)),
+        if (phase == RunPhase.playing) ...[
+          Positioned.fromRect(
+            rect: Rect.fromLTRB(0, 0, hud.panel, hud.leftInfoBottom),
+            child: IgnorePointer(child: LeftHudPanel(run: _run, frame: _game.frame, layout: hud)),
+          ),
+          Positioned.fromRect(
+            rect: Rect.fromLTRB(hud.right.left, 0, hud.right.right, hud.rightInfoBottom),
+            child: IgnorePointer(child: RightHudPanel(run: _run, frame: _game.frame, layout: hud)),
+          ),
+        ],
         if (phase == RunPhase.playing && !_paused)
           Positioned.fill(
             child: TouchControls(
@@ -92,17 +106,6 @@ class _GamePageState extends State<GamePage> {
               run: _run,
               frame: _game.frame,
               onPause: _togglePause,
-            ),
-          ),
-        if (phase == RunPhase.playing)
-          Positioned(
-            top: 10,
-            right: 64,
-            child: IgnorePointer(
-              child: ValueListenableBuilder<int>(
-                valueListenable: _game.frame,
-                builder: (_, __, ___) => MiniMap(run: _run),
-              ),
             ),
           ),
         if (_paused)
@@ -151,7 +154,8 @@ class _GamePageState extends State<GamePage> {
               OutlinedButton(onPressed: _restart, child: const Text('한 판 더')),
             ],
           ),
-      ]),
+        ]);
+      }),
     );
   }
 }

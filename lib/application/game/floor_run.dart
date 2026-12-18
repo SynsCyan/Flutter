@@ -223,11 +223,17 @@ class FloorRun implements EnemyWorld {
     return null;
   }
 
-  SpecialAction get specialAction => switch (nearbyInteractable) {
-        null => SpecialAction.dodge,
-        Interactable.owl => SpecialAction.talk,
-        _ => SpecialAction.select,
-      };
+  /// 특수키가 지금 하는 일.
+  /// 문이 잠긴 방(싸우는 중인 전투방·함정 방)에서는 언제나 구르기(짧은 옆걸음)예요.
+  /// 문이 열려 있으면 가까운 물건에 따라 대화·선택으로 바뀌고, 아무것도 없으면 구르기예요.
+  SpecialAction get specialAction {
+    if (!doorsOpen) return SpecialAction.dodge;
+    return switch (nearbyInteractable) {
+      null => SpecialAction.dodge,
+      Interactable.owl => SpecialAction.talk,
+      _ => SpecialAction.select,
+    };
+  }
 
   bool get bossAlive => enemies.any((e) => e.kind.isBoss);
 
@@ -438,7 +444,7 @@ class FloorRun implements EnemyWorld {
 
   void _updateSpecial(GameInput input) {
     if (!input.takeSpecial()) return;
-    switch (nearbyInteractable) {
+    switch (doorsOpen ? nearbyInteractable : null) {
       case null:
         sidestep(input.move);
       case Interactable.pedestal:

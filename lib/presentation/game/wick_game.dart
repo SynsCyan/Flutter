@@ -2,6 +2,7 @@
 //
 // Flame이 1초에 약 60번 update(시간 흐르기)와 render(그리기)를 불러 줘요.
 // 화면은 언제나 320×180으로 보이고, 휴대폰 크기에 맞춰 늘어나요.
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -13,6 +14,7 @@ import 'package:flutter/scheduler.dart';
 import '../../application/game/floor_run.dart';
 import '../../application/game/game_input.dart';
 import '../../domain/game/tuning.dart';
+import '../../infrastructure/game/wick_sprites.dart';
 import 'palette.dart';
 import 'world_painter.dart';
 
@@ -39,6 +41,8 @@ class WickGame extends FlameGame {
   @override
   Future<void> onLoad() async {
     camera.viewport.add(_WorldView(run));
+    // 그림(assets/sprites)은 뒤에서 읽어요. 다 읽기 전에는 색 네모로 그려요.
+    unawaited(WickSprites.load().then((_) {}, onError: (_) {}));
   }
 
   @override

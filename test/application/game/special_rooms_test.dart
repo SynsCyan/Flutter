@@ -226,6 +226,7 @@ void main() {
       final run = FloorRun.start(seed: seed);
       goToRoom(run, RoomType.trap);
       run.enemies.clear();
+      run.update(1 / 60, GameInput()); // 쥐가 없으니 문이 열려요(잠긴 방에선 특수키가 구르기)
       final loot = run.room.trapLoot!;
       seen.add(loot);
       run.lantern.oil = 20;
@@ -244,5 +245,17 @@ void main() {
       }
     }
     expect(seen, TrapLoot.values.toSet());
+  });
+
+  test('특수키: 문이 잠긴 방에서는 물건 옆이어도 구르기, 적을 다 잡아 문이 열리면 선택', () {
+    final run = FloorRun.start(seed: 3);
+    goToRoom(run, RoomType.trap);
+    expect(run.doorsOpen, isFalse, reason: '함정 방 쥐가 있어서 문이 잠겨요');
+    run.player.pos = run.trapLootPos! + const Vec(0, 14);
+    expect(run.specialAction, SpecialAction.dodge);
+    run.enemies.clear();
+    run.update(1 / 60, GameInput());
+    expect(run.doorsOpen, isTrue);
+    expect(run.specialAction, SpecialAction.select);
   });
 }

@@ -15,10 +15,10 @@ void main() {
     });
 
     test('기름에 따라 시야가 좁아져요', () {
-      expect(Lantern(oil: 100).visionTiles, 3);
-      expect(Lantern(oil: 50).visionTiles, 2.5);
-      expect(Lantern(oil: 10).visionTiles, 1.5);
-      expect(Lantern(oil: 0).visionTiles, 1);
+      expect(Lantern(oil: 100).visionTiles, 6);
+      expect(Lantern(oil: 50).visionTiles, 5);
+      expect(Lantern(oil: 10).visionTiles, 3);
+      expect(Lantern(oil: 0).visionTiles, 2);
     });
 
     test('기름 0이면 3초마다 공포 1스택, 5스택이면 영혼 피해 후 0으로', () {
