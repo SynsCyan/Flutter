@@ -73,4 +73,13 @@ class Tuning {
   static const int shopOilPrice = 10; // 재 10 = 기름 +50
   static const int shopOilAmount = 50;
   static const int shopSoulPrice = 15; // 재 15 = 영혼 1칸 회복
+  static const int relicSellPrice = 5; // 데모 유물 판매 값: 모두 재 5 (사용자 결정 12/18, 본편은 유물마다 따로)
+
+  // 유물 (데모 예시 6개, 기본값)
+  static const double thickWickDrainCut = 0.15; // 두꺼운 심지: 기름 닳는 속도 -15%
+  static const double bigOilCanBonus = 10; // 큰 기름통: 기름 최대치 +10
+  static const int pilgrimHeartSouls = 1; // 순례자의 심장: 영혼 최대 +1칸
+  static const double glassShadeVision = 0.5; // 유리 갓: 시야 +0.5칸
+  static const double lightBootsSpeedUp = 0.08; // 가벼운 장화: 이동속도 +8%
+  static const double ashPouchBonus = 0.2; // 재를 모으는 주머니: 얻는 재 +20%
 }

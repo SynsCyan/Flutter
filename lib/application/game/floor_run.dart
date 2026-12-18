@@ -15,6 +15,7 @@ import '../../domain/game/geometry.dart';
 import '../../domain/game/lantern.dart';
 import '../../domain/game/luck.dart';
 import '../../domain/game/room_layout.dart';
+import '../../domain/game/relic.dart';
 import '../../domain/game/souls.dart';
 import '../../domain/game/special_rooms.dart';
 import '../../domain/game/tuning.dart';
@@ -103,6 +104,18 @@ class FloorRun implements EnemyWorld {
   Altar? altar;
   Vec? altarPos;
   int ashCarried = 0;
+
+  /// 이번 판에 모은 유물.
+  final Set<Relic> relics = {};
+
+  /// 마지막으로 얻은 유물(화면에 설명을 잠깐 보여 줄 때 써요).
+  Relic? lastRelic;
+
+  /// 유물이 바꾸는 이동속도·재 배율.
+  final RelicBoosts boosts = RelicBoosts();
+
+  /// 재 배율로 생긴 소수점 부분(예: 1.2개 중 0.2)을 모아 뒀다가 1이 되면 줘요.
+  double _ashFraction = 0;
   int ashLostOnDeath = 0;
   RunPhase phase = RunPhase.playing;
   bool doorsOpen = true;
@@ -262,7 +275,7 @@ class FloorRun implements EnemyWorld {
     } else {
       var m = input.move;
       if (m.length > 1) m = m.normalized;
-      var speed = stats.moveTilesPerSecond * tileSize;
+      var speed = stats.moveTilesPerSecond * tileSize * boosts.moveScale;
       if (_onPuddle(p.pos)) speed *= 0.5; // 촛농을 밟으면 느려져요
       delta = m * (speed * dt);
       if (m.length > 0.15) p.facing = m.normalized;
@@ -437,22 +450,39 @@ class FloorRun implements EnemyWorld {
     }
   }
 
-  /// 보물방 상자: 기름 +40과 재 5 (유물이 정해지기 전 기본값).
+  /// 보물방 상자: 기름 +40과 재 5, 그리고 아직 없는 예시 유물 하나.
   /// 함정 방 보상 상자: 기름 +30 또는 재 5 중 하나(50:50, 기본값).
   void _openChest() {
     room.lootTaken = true;
     final at = player.pos - const Vec(0, 12);
     if (room.type == RoomType.treasure) {
       lantern.refill(Tuning.treasureOil);
-      ashCarried += Tuning.treasureAsh;
-      texts.add(FloatingText('기름 +${Tuning.treasureOil.toInt()} · 재 +${Tuning.treasureAsh}', at, ttl: 1.5));
+      final ash = _gainAsh(Tuning.treasureAsh);
+      texts.add(FloatingText('기름 +${Tuning.treasureOil.toInt()} · 재 +$ash', at, ttl: 1.5));
+      final relic = Relic.roll(rng, relics);
+      if (relic != null) {
+        relics.add(relic);
+        relic.apply(lantern, souls, boosts);
+        lastRelic = relic;
+        texts.add(FloatingText('유물: ${relic.koreanName}', at - const Vec(0, 22), ttl: 2));
+      }
     } else if (rng.nextBool()) {
       lantern.refill(Tuning.trapChestOil);
       texts.add(FloatingText('기름 +${Tuning.trapChestOil.toInt()}', at, ttl: 1.5));
     } else {
-      ashCarried += Tuning.trapChestAsh;
-      texts.add(FloatingText('재 +${Tuning.trapChestAsh}', at, ttl: 1.5));
+      final ash = _gainAsh(Tuning.trapChestAsh);
+      texts.add(FloatingText('재 +$ash', at, ttl: 1.5));
     }
+  }
+
+  /// 재를 얻어요. 유물 '재를 모으는 주머니'가 있으면 20% 더 받아요.
+  /// 얻은 개수를 돌려줘요.
+  int _gainAsh(int amount) {
+    final total = amount * boosts.ashScale + _ashFraction;
+    final whole = (total + 1e-9).floor(); // 0.2를 5번 더하면 0.9999…가 될 수 있어서 아주 조금 더해요
+    _ashFraction = total - whole;
+    ashCarried += whole;
+    return whole;
   }
 
   // ───────────────────────── 함정 방 ─────────────────────────
@@ -500,7 +530,7 @@ class FloorRun implements EnemyWorld {
   bool canBuy(ShopItem item) {
     if (ashCarried < item.price) return false;
     return switch (item) {
-      ShopItem.oil => lantern.oil < Tuning.oilMax,
+      ShopItem.oil => !lantern.isFull,
       ShopItem.soulShard => souls.current < souls.max,
     };
   }
@@ -515,6 +545,15 @@ class FloorRun implements EnemyWorld {
       case ShopItem.soulShard:
         souls.heal(1);
     }
+    return true;
+  }
+
+  /// 수집가 올빼미에게 가진 유물을 그 유물의 판매 값(데모는 재 5개)에 팔아요.
+  /// 팔면 그 유물 효과는 바로 사라져요. 상점 창이 아니거나 없는 유물이면 false.
+  bool sellRelic(Relic relic) {
+    if (phase != RunPhase.shopMenu || !relics.remove(relic)) return false;
+    relic.remove(lantern, souls, boosts);
+    ashCarried += relic.sellPrice; // 파는 값에는 재 주머니 배율을 안 붙여요
     return true;
   }
 
@@ -726,7 +765,7 @@ class FloorRun implements EnemyWorld {
         lantern.refill(d.amount.toDouble());
         texts.add(FloatingText('기름 +${d.amount}', player.pos - const Vec(0, 12)));
       case DropKind.ash:
-        ashCarried += d.amount;
+        _gainAsh(d.amount);
       case DropKind.soulShard:
         souls.heal(d.amount);
         texts.add(FloatingText('영혼 +${d.amount}', player.pos - const Vec(0, 12)));

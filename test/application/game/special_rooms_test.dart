@@ -4,6 +4,7 @@ import 'package:hello_world/application/game/floor_run.dart';
 import 'package:hello_world/application/game/game_input.dart';
 import 'package:hello_world/domain/game/floor_map.dart';
 import 'package:hello_world/domain/game/geometry.dart';
+import 'package:hello_world/domain/game/relic.dart';
 import 'package:hello_world/domain/game/room_layout.dart';
 import 'package:hello_world/domain/game/special_rooms.dart';
 import 'package:hello_world/domain/game/tuning.dart';
@@ -60,7 +61,7 @@ void idle(FloorRun run, double seconds) {
 }
 
 void main() {
-  test('보물방: 상자를 열면 기름 +40과 재 5, 한 번만', () {
+  test('보물방: 상자를 열면 기름 +40과 재 5, 예시 유물 하나, 한 번만', () {
     final run = FloorRun.start(seed: 3);
     goToRoom(run, RoomType.treasure);
     expect(run.enemies, isEmpty);
@@ -70,10 +71,64 @@ void main() {
     run.player.pos = run.chestPos! + const Vec(0, 14);
     expect(run.specialAction, SpecialAction.select);
     run.update(1 / 60, GameInput()..pressSpecial());
-    expect(run.lantern.oil, closeTo(30 + Tuning.treasureOil, 0.1));
+    expect(run.relics, hasLength(1), reason: '예시 유물 하나가 나와요');
+    final bonus = run.relics.contains(Relic.bigOilCan) ? Tuning.bigOilCanBonus : 0;
+    // 재 주머니는 상자의 재를 받은 다음에 얻으니, 이 상자의 재는 그대로 5예요.
+    expect(run.lantern.oil, closeTo(30 + Tuning.treasureOil + bonus, 0.1));
     expect(run.ashCarried, ash + Tuning.treasureAsh);
     expect(run.chestPos, isNull, reason: '열린 상자는 다시 못 열어요');
     expect(run.specialAction, SpecialAction.dodge);
+  });
+
+  test('재를 모으는 주머니: 재 1개씩 5번 주우면 6개', () {
+    final run = FloorRun.start(seed: 3);
+    Relic.ashPouch.apply(run.lantern, run.souls, run.boosts);
+    final ash = run.ashCarried;
+    for (var i = 0; i < 5; i++) {
+      run.drops.add(Drop(DropKind.ash, run.player.pos, 1));
+      run.update(1 / 60, GameInput());
+    }
+    expect(run.ashCarried, ash + 6);
+  });
+
+  test('가벼운 장화: 같은 시간에 8% 더 멀리 가요', () {
+    double walk(bool boots) {
+      final run = FloorRun.start(seed: 3);
+      if (boots) Relic.lightBoots.apply(run.lantern, run.souls, run.boosts);
+      final start = run.player.pos;
+      final input = GameInput()..move = const Vec(1, 0);
+      for (var i = 0; i < 10; i++) {
+        run.update(1 / 60, input);
+      }
+      return run.player.pos.distanceTo(start);
+    }
+
+    final plain = walk(false);
+    expect(walk(true), closeTo(plain * 1.08, 0.01));
+  });
+
+  test('수집가 올빼미: 가진 유물을 재 5개에 팔면 효과가 바로 사라져요', () {
+    final run = FloorRun.start(seed: 3);
+    for (final r in [Relic.bigOilCan, Relic.lightBoots]) {
+      run.relics.add(r);
+      r.apply(run.lantern, run.souls, run.boosts);
+    }
+    expect(run.sellRelic(Relic.bigOilCan), isFalse, reason: '상점 창에서만 팔아요');
+    goToRoom(run, RoomType.owlShop);
+    run.player.pos = run.owlPos! + const Vec(0, 14);
+    run.update(1 / 60, GameInput()..pressSpecial());
+    expect(run.phase, RunPhase.shopMenu);
+
+    final ash = run.ashCarried;
+    expect(run.sellRelic(Relic.bigOilCan), isTrue);
+    expect(run.ashCarried, ash + Tuning.relicSellPrice);
+    expect(run.relics, {Relic.lightBoots});
+    expect(run.lantern.maxOil, Tuning.oilMax);
+    expect(run.lantern.oil, lessThanOrEqualTo(Tuning.oilMax));
+    expect(run.sellRelic(Relic.bigOilCan), isFalse, reason: '이미 판 유물');
+    expect(run.sellRelic(Relic.lightBoots), isTrue);
+    expect(run.boosts.moveScale, closeTo(1, 1e-9));
+    expect(run.relics, isEmpty);
   });
 
   test('올빼미 상점: 대화하면 상점 창, 재 10 = 기름 +50, 재 15 = 영혼 1칸', () {

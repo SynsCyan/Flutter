@@ -343,7 +343,7 @@ class WorldPainter {
     }
     // 기름 막대
     canvas.drawRect(const Rect.fromLTWH(6, 14, 50, 4), Paint()..color = const Color(0xFF2A1A10));
-    canvas.drawRect(Rect.fromLTWH(6, 14, 50 * run.lantern.oil / Tuning.oilMax, 4),
+    canvas.drawRect(Rect.fromLTWH(6, 14, 50 * run.lantern.oil / run.lantern.maxOil, 4),
         Paint()..color = WickColors.oil);
     _text(canvas, run.lantern.oil.ceil().toString(), const Offset(59, 12.5), 6, WickColors.oil);
     // 공포 스택
@@ -355,6 +355,11 @@ class WorldPainter {
     _text(canvas, '${run.ashCarried}', const Offset(86, 3.5), 6, WickColors.ash);
     // 무기 이름
     _text(canvas, run.player.weapon.koreanName, const Offset(78, 12.5), 6, WickColors.text);
+    // 유물
+    if (run.relics.isNotEmpty) {
+      _text(canvas, '유물 ${run.relics.map((r) => r.koreanName).join(' · ')}', const Offset(78, 20.5), 5,
+          WickColors.mapTreasure);
+    }
 
     final boss = run.boss;
     if (boss != null) {

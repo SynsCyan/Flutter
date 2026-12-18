@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../application/game/floor_run.dart';
 import '../../application/game/game_input.dart';
 import '../../domain/game/altar.dart';
+import '../../domain/game/relic.dart';
 import '../../domain/game/special_rooms.dart';
 import '../../infrastructure/game/prefs_ash_vault.dart';
 import '../app_routes.dart';
@@ -189,6 +190,7 @@ class _Panel extends StatelessWidget {
 }
 
 /// 올빼미 상점 창: 들고 있는 재로 기름이나 영혼 조각을 사요(가격은 기본값).
+/// 올빼미는 수집가라서, 가진 유물을 유물마다 정한 값(데모는 재 5개)에 팔 수도 있어요.
 class _ShopPanel extends StatelessWidget {
   final FloorRun run;
   final VoidCallback onChanged;
@@ -205,8 +207,41 @@ class _ShopPanel extends StatelessWidget {
           _shopButton(item),
           const SizedBox(height: 8),
         ],
+        if (run.relics.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          const Text('수집가 올빼미가 유물을 사들여요. 팔면 그 효과는 사라져요.',
+              textAlign: TextAlign.center, style: TextStyle(color: WickColors.mapTreasure, fontSize: 11)),
+          const SizedBox(height: 6),
+          for (final relic in run.relics.toList()) ...[
+            _sellButton(relic),
+            const SizedBox(height: 8),
+          ],
+        ],
         FilledButton(key: const Key('shop_close'), onPressed: onClose, child: const Text('닫기')),
       ],
+    );
+  }
+
+  Widget _sellButton(Relic relic) {
+    return GestureDetector(
+      key: Key('sell_${relic.name}'),
+      onTap: () {
+        run.sellRelic(relic);
+        onChanged();
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF2A2638),
+          border: Border.all(color: WickColors.mapTreasure),
+        ),
+        child: Text(
+          '${relic.koreanName} 팔기 (${relic.description})  ·  재 +${relic.sellPrice}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: WickColors.text, fontSize: 13),
+        ),
+      ),
     );
   }
 

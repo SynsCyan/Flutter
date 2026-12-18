@@ -20,7 +20,8 @@ enum TrapLoot {
 }
 
 /// 올빼미 묘지기가 재를 받고 파는 것(기본값).
-/// 유물(영혼 1칸 = 유물 1개)과 열쇠는 유물이 정해지면 넣어요.
+/// 올빼미는 수집가라서 플레이어가 가진 유물을 재로 사들이기도 해요(FloorRun.sellRelic).
+/// 유물 팔기(영혼 1칸 = 유물 1개)와 열쇠는 본편에서 넣어요.
 enum ShopItem {
   oil('기름 +${Tuning.shopOilAmount}', Tuning.shopOilPrice),
   soulShard('영혼 조각 (영혼 1칸 회복)', Tuning.shopSoulPrice);
