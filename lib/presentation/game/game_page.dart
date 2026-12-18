@@ -12,6 +12,7 @@ import '../../application/game/game_input.dart';
 import '../../domain/game/altar.dart';
 import '../../infrastructure/game/prefs_ash_vault.dart';
 import '../app_routes.dart';
+import 'keyboard_controls.dart';
 import 'mini_map.dart';
 import 'palette.dart';
 import 'touch_controls.dart';
@@ -34,6 +35,9 @@ class GamePage extends StatefulWidget {
 class _GamePageState extends State<GamePage> {
   late AshVault _vault;
   late FloorRun _run;
+
+  /// 테스트에서 지금 판의 상태를 보려고 써요.
+  FloorRun get run => _run;
   late GameInput _input;
   late WickGame _game;
   bool _paused = false;
@@ -76,7 +80,7 @@ class _GamePageState extends State<GamePage> {
     return Scaffold(
       backgroundColor: WickColors.night,
       body: Stack(children: [
-        Positioned.fill(child: GameWidget(game: _game)),
+        Positioned.fill(child: GameWidget(game: _game, autofocus: false)),
         if (phase == RunPhase.playing && !_paused)
           Positioned.fill(
             child: TouchControls(
@@ -104,6 +108,11 @@ class _GamePageState extends State<GamePage> {
               FilledButton(key: const Key('resume_button'), onPressed: _togglePause, child: const Text('계속하기')),
               const SizedBox(height: 8),
               OutlinedButton(onPressed: () => AppRoutes.goHome(context), child: const Text('홈으로')),
+              const SizedBox(height: 12),
+              const Text(KeyboardControls.help,
+                  key: Key('keyboard_help'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: WickColors.text, fontSize: 11)),
             ],
           ),
         if (phase == RunPhase.altarMenu)
