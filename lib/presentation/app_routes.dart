@@ -5,17 +5,17 @@
 //
 // 동선:
 //   인트로 --START--> 홈 --아무 곳이나 터치--> 메인
-//   메인 --> 홈 / 채팅 / 설정 / 까마귀 상인 / 게임 시작
-//   게임 시작 --[성공]--> 홈
+//   메인 --> 홈 / 채팅 / 설정 / 까마귀 상인
+//   메인 --게임 시작--> 1층 게임(무기방) --계단--> 클리어 창 --> 홈
 import 'package:material_ui/material_ui.dart';
 
 import 'chat/chat_page.dart';
+import 'game/game_page.dart';
 import 'home/home_page.dart';
 import 'intro/intro_screen.dart';
 import 'main/main_page.dart';
 import 'raven_merchant/raven_merchant_page.dart';
 import 'setting/setting_page.dart';
-import 'start_game/start_game_page.dart';
 
 class AppRoutes {
   AppRoutes._();
@@ -26,7 +26,7 @@ class AppRoutes {
   static const chat = '/chat';
   static const setting = '/setting';
   static const ravenMerchant = '/raven_merchant';
-  static const startGame = '/start_game';
+  static const game = '/game';
 
   /// 주소 → 화면 목록. main.dart의 MaterialApp이 이 목록을 써요.
   static final Map<String, WidgetBuilder> table = {
@@ -36,7 +36,7 @@ class AppRoutes {
     chat: (_) => const ChatPage(),
     setting: (_) => const SettingPage(),
     ravenMerchant: (_) => const RavenMerchantPage(),
-    startGame: (_) => const StartGamePage(),
+    game: (_) => const GamePage(),
   };
 
   /// 지금까지 열린 화면을 모두 닫고 홈 화면 하나만 남겨요.

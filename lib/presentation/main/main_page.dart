@@ -79,7 +79,7 @@ class _MainPageState extends State<MainPage> {
                 ),
                 FilledButton.icon(
                   key: const Key('main_start_game_button'),
-                  onPressed: () => _open(AppRoutes.startGame),
+                  onPressed: () => _open(AppRoutes.game),
                   icon: const Icon(Icons.play_arrow),
                   label: const Text('게임 시작'),
                 ),
