@@ -61,15 +61,15 @@ void main() {
     expect(fogs, {0, 1});
   });
 
-  test('함정 방 틀은 25×9, 가시와 무너지는 바닥이 있고 문 자리는 안전해요', () {
-    expect(RoomLayout.trapTemplate.length, 9);
+  test('함정 방 틀은 19×11, 가시와 무너지는 바닥이 있고 문 자리는 안전해요', () {
+    expect(RoomLayout.trapTemplate.length, 11);
     for (final row in RoomLayout.trapTemplate) {
-      expect(row.length, 25);
+      expect(row.length, 19);
     }
     final node = RoomNode(const Cell(3, 3), RoomType.trap)
       ..doors.addAll(Dir.values);
     final l = RoomLayout.build(node);
-    final tiles = [for (var y = 0; y < 9; y++) for (var x = 0; x < 25; x++) l.tileAt(x, y)];
+    final tiles = [for (var y = 0; y < 11; y++) for (var x = 0; x < 19; x++) l.tileAt(x, y)];
     expect(tiles, contains(Tile.spike));
     expect(tiles, contains(Tile.crumble));
     for (final d in Dir.values) {
@@ -92,23 +92,26 @@ void main() {
     expect(t.spawns, isEmpty);
   });
 
-  test('방 크기: 무기방 11×7, 묘지 방 15×9, 보스방 19×13', () {
-    expect(RoomLayout.sizeFor(RoomType.weapon), (w: 11, h: 7));
-    expect(RoomLayout.sizeFor(RoomType.graveyard), (w: 15, h: 9));
-    expect(RoomLayout.sizeFor(RoomType.boss), (w: 19, h: 13));
+  test('방 크기: 모든 방이 19×11, 화면(320×180) 한 장 안에 들어가요', () {
+    for (final t in RoomType.values) {
+      final s = RoomLayout.sizeFor(t);
+      expect(s, (w: 19, h: 11), reason: '$t');
+      expect(s.w * 16, lessThanOrEqualTo(320));
+      expect(s.h * 16, lessThanOrEqualTo(180));
+    }
   });
 
-  test('묘지 방 틀은 모두 15×9이고 가운데 길이 막히지 않아요', () {
+  test('묘지 방 틀은 모두 19×11이고 가운데 길이 막히지 않아요', () {
     for (final t in RoomLayout.graveyardTemplates) {
-      expect(t.length, 9);
+      expect(t.length, 11);
       for (final row in t) {
-        expect(row.length, 15);
+        expect(row.length, 19);
       }
-      for (var x = 1; x < 14; x++) {
-        expect(t[4][x], isNot('G'));
+      for (var x = 1; x < 18; x++) {
+        expect(t[5][x], isNot('G'));
       }
-      for (var y = 1; y < 8; y++) {
-        expect(t[y][7], isNot('G'));
+      for (var y = 1; y < 10; y++) {
+        expect(t[y][9], isNot('G'));
       }
     }
     for (final row in RoomLayout.bossTemplate) {
@@ -121,9 +124,9 @@ void main() {
       ..doors.addAll([Dir.left, Dir.up]);
     for (var v = 0; v < 8; v++) {
       final l = RoomLayout.build(node, variant: v);
-      expect(l.tileAt(0, 4), Tile.door);
-      expect(l.tileAt(7, 0), Tile.door);
-      expect(l.tileAt(14, 4), Tile.wall);
+      expect(l.tileAt(0, 5), Tile.door);
+      expect(l.tileAt(9, 0), Tile.door);
+      expect(l.tileAt(18, 5), Tile.wall);
       expect(l.spawns, isNotEmpty);
     }
   });

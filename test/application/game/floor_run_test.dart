@@ -13,7 +13,7 @@ import 'package:hello_world/domain/game/weapon.dart';
 void walkThroughDoor(FloorRun run, Dir d) {
   final before = run.room;
   final input = GameInput()..move = Vec(d.dx.toDouble(), d.dy.toDouble());
-  for (var i = 0; i < 240 && run.room == before; i++) {
+  for (var i = 0; i < 600 && run.room == before; i++) {
     // 문 가운데 줄로 맞춰 가요.
     final door = run.layout.doorTiles[d]!;
     final target = RoomLayout.centerOf(door.x, door.y);

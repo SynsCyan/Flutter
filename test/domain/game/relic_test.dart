@@ -39,9 +39,9 @@ void main() {
   test('유리 갓: 기름 양과 상관없이 시야 +0.5칸', () {
     final l = Lantern();
     Relic.glassShade.apply(l, Souls(5), RelicBoosts());
-    expect(l.visionTiles, 3.5);
+    expect(l.visionTiles, 6.5);
     l.oil = 0;
-    expect(l.visionTiles, 1.5);
+    expect(l.visionTiles, 2.5);
   });
 
   test('가벼운 장화: 이동속도 배율 1.08', () {
