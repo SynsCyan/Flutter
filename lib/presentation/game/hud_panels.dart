@@ -3,7 +3,7 @@
 // 시안님 스케치(12/18) 그대로 화면을 세 칸으로 나눠요.
 // - 왼쪽 판: 영혼 불꽃 체력 10칸(2줄), 기름 막대, 공포 점, 무기 칸, 그 아래 조이스틱
 // - 가운데: 320×180 게임 화면(방 하나 = 화면 하나)
-// - 오른쪽 판: 일시정지, 미니맵, 스텟·유물 목록 칸(재화는 안 보여요), 그 아래 버튼들
+// - 오른쪽 판: 일시정지, 미니맵, 스텟·유물 목록 칸(재화는 안 보여요), 그 아래 특수키·랜턴·공격 버튼
 // 마지막 남은 불꽃 한 칸에는 쉴드가 걸린 듯한 고리를 그려요(규칙은 그대로, 보이는 것만).
 // 버튼과 조이스틱 자리는 [HudLayout] 한 곳에서 정해서 touch_controls.dart도 같이 써요.
 import 'dart:math' as math;
@@ -52,11 +52,11 @@ class HudLayout {
   Rect get left => Rect.fromLTWH(0, 0, panel, screen.height);
   Rect get right => Rect.fromLTWH(screen.width - panel, 0, panel, screen.height);
 
-  // 오른쪽 판 버튼: 위에서부터 [특수키][랜턴 채우기], [불꽃], [공격(큰 버튼)]
+  // 오른쪽 판 버튼(기획서 12/18): 위 줄 [특수키][랜턴], 아래 [공격(큰 버튼)]
+  // 랜턴 버튼은 짧게 누르면 불꽃 던지기, 1초 길게 누르면 영혼으로 기름 채우기예요.
   Offset get attackCenter => Offset(right.center.dx, screen.height - gap * 2 - big / 2);
-  Offset get flameCenter => Offset(right.center.dx, attackCenter.dy - big / 2 - gap - small / 2);
-  Offset get specialCenter => Offset(right.center.dx - small / 2 - gap / 2, flameCenter.dy - small - gap);
-  Offset get soulCenter => Offset(right.center.dx + small / 2 + gap / 2, specialCenter.dy);
+  Offset get specialCenter => Offset(right.center.dx - small / 2 - gap / 2, attackCenter.dy - big / 2 - gap * 1.5 - small / 2);
+  Offset get lanternCenter => Offset(right.center.dx + small / 2 + gap / 2, specialCenter.dy);
   double get pauseSize => math.min(28, panel * 0.32);
 
   /// 오른쪽 판에서 미니맵·스텟 칸이 쓸 수 있는 아래 끝.

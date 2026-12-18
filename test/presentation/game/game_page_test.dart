@@ -9,6 +9,7 @@ import 'package:hello_world/infrastructure/game/prefs_ash_vault.dart';
 import 'package:hello_world/presentation/app_routes.dart';
 import 'package:hello_world/presentation/game/game_page.dart';
 import 'package:hello_world/presentation/game/hud_panels.dart';
+import 'package:hello_world/presentation/game/touch_controls.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/game/special_rooms_test.dart' as rooms;
@@ -20,7 +21,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: GamePage(seed: 7, vault: MemoryAshVault())));
     await tester.pump(const Duration(milliseconds: 100));
-    for (final k in ['attack_button', 'flame_button', 'special_button', 'soul_button', 'pause_button', 'joystick_area']) {
+    for (final k in ['attack_button', 'lantern_button', 'special_button', 'pause_button', 'joystick_area']) {
       expect(find.byKey(Key(k)), findsOneWidget, reason: k);
     }
     expect(find.text('구르기'), findsOneWidget);
@@ -117,4 +118,30 @@ void main() {
     expect(l.right.contains(l.attackCenter), isTrue);
     expect(l.left.contains(l.stickCenter), isTrue);
   });
+
+  testWidgets('랜턴 버튼: 짧게 누르면 불꽃 던지기, 길게 누르면 기름 채우기(불꽃은 안 나가요)', (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final input = GameInput();
+    final run = FloorRun.start(seed: 7);
+    final frame = ValueNotifier(0);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: TouchControls(input: input, run: run, frame: frame, onPause: () {})),
+    ));
+    final lantern = find.byKey(const Key('lantern_button'));
+
+    await tester.tap(lantern);
+    expect(input.takeFlame(), isTrue);
+    expect(input.soulHeld, isFalse);
+
+    final g = await tester.startGesture(tester.getCenter(lantern));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(input.soulHeld, isTrue);
+    await tester.pump(const Duration(milliseconds: 400));
+    await g.up();
+    expect(input.takeFlame(), isFalse);
+    expect(input.soulHeld, isFalse);
+  });
 }
+

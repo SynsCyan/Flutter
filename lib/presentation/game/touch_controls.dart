@@ -2,9 +2,12 @@
 //
 // 자리는 hud_panels.dart의 HudLayout이 정해요(12/18 시안님 스케치).
 // - 왼쪽 판 아래: 조이스틱 받침. 왼쪽 판을 누르면 받침이 가운데, 게임 화면 왼쪽을 누르면 누른 곳이 가운데
-// - 오른쪽 판 아래: 맨 밑 큰 공격 버튼, 그 위 불꽃 버튼, 그 위 [구르기·특수키][랜턴 채우기(1초 길게)]
+// - 오른쪽 판 아래: 맨 밑 큰 공격 버튼, 그 위 [구르기·특수키][랜턴]
+//   랜턴: 짧게 누르면 불꽃 던지기, 1초 길게 누르면 영혼 1칸으로 기름 채우기(기획서 12/18)
 // - 오른쪽 판 맨 위: 일시정지
 // 컴퓨터에서 시험할 때는 키보드도 돼요: keyboard_controls.dart (화살표 이동, D 공격, S 랜턴 공격, A 특수키)
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -112,7 +115,7 @@ class _TouchControlsState extends State<TouchControls> {
               ),
             ),
           ),
-          // 오른쪽 판 아래: [구르기·특수키][랜턴 채우기] / [불꽃] / [공격]
+          // 오른쪽 판 아래: [구르기·특수키][랜턴] / [공격]
           at(
             l.attackCenter,
             l.big,
@@ -122,21 +125,6 @@ class _TouchControlsState extends State<TouchControls> {
               label: '공격',
               icon: Icons.flash_on,
               onChanged: (down) => input.attackHeld = down,
-            ),
-          ),
-          at(
-            l.flameCenter,
-            l.small,
-            ValueListenableBuilder<int>(
-              valueListenable: widget.frame,
-              builder: (_, __, ___) => _TapButton(
-                key: const Key('flame_button'),
-                size: l.small,
-                label: '불꽃',
-                icon: Icons.local_fire_department,
-                enabled: widget.run.flameAvailable,
-                onTap: input.pressFlame,
-              ),
             ),
           ),
           at(
@@ -162,19 +150,16 @@ class _TouchControlsState extends State<TouchControls> {
             ),
           ),
           at(
-            l.soulCenter,
+            l.lanternCenter,
             l.small,
             ValueListenableBuilder<int>(
               valueListenable: widget.frame,
-              builder: (_, __, ___) => _HoldButton(
-                key: const Key('soul_button'),
+              builder: (_, __, ___) => _LanternButton(
+                key: const Key('lantern_button'),
                 size: l.small,
-                label: '채우기',
-                icon: Icons.favorite,
                 progress: widget.run.soulHoldProgress,
-                color: WickColors.soul,
-                enabled: widget.run.souls.canFeedLantern(),
-                onChanged: (down) => input.soulHeld = down,
+                flameReady: widget.run.flameAvailable,
+                input: input,
               ),
             ),
           ),
@@ -244,6 +229,70 @@ class _StickPainter extends CustomPainter {
   bool shouldRepaint(_StickPainter old) => old.origin != origin || old.now != now || old.home != home;
 }
 
+/// 랜턴 버튼 하나에 두 가지: 짧게 톡(0.25초 안에 뗌) = 불꽃 던지기, 1초 꾹 = 기름 채우기.
+/// 누르는 동안은 늘 '기름 채우기'로 세다가, 일찍 떼면 채우기는 취소되고 불꽃이 나가요.
+class _LanternButton extends StatefulWidget {
+  final double size;
+  final double progress;
+  final bool flameReady;
+  final GameInput input;
+  const _LanternButton({
+    super.key,
+    required this.size,
+    required this.progress,
+    required this.flameReady,
+    required this.input,
+  });
+
+  static const Duration tapLimit = Duration(milliseconds: 250);
+
+  @override
+  State<_LanternButton> createState() => _LanternButtonState();
+}
+
+class _LanternButtonState extends State<_LanternButton> {
+  Timer? _timer;
+  bool _long = false;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _down() {
+    _timer?.cancel();
+    _long = false;
+    _timer = Timer(_LanternButton.tapLimit, () => _long = true);
+    widget.input.soulHeld = true;
+  }
+
+  void _up({required bool cancelled}) {
+    _timer?.cancel();
+    widget.input.soulHeld = false;
+    if (!cancelled && !_long && widget.flameReady) widget.input.pressFlame();
+    _long = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => _down(),
+      onPointerUp: (_) => _up(cancelled: false),
+      onPointerCancel: (_) => _up(cancelled: true),
+      child: Stack(alignment: Alignment.center, children: [
+        _ButtonFace(size: widget.size, label: '랜턴', icon: Icons.local_fire_department, enabled: true, color: WickColors.oil),
+        if (widget.progress > 0)
+          SizedBox(
+            width: widget.size,
+            height: widget.size,
+            child: CustomPaint(painter: _RingPainter(widget.progress)),
+          ),
+      ]),
+    );
+  }
+}
+
 class _TapButton extends StatelessWidget {
   final double size;
   final String label;
@@ -274,9 +323,6 @@ class _HoldButton extends StatelessWidget {
   final String label;
   final IconData icon;
   final ValueChanged<bool> onChanged;
-  final double progress;
-  final Color? color;
-  final bool enabled;
 
   const _HoldButton({
     super.key,
@@ -284,9 +330,6 @@ class _HoldButton extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onChanged,
-    this.progress = 0,
-    this.color,
-    this.enabled = true,
   });
 
   @override
@@ -295,15 +338,7 @@ class _HoldButton extends StatelessWidget {
       onPointerDown: (_) => onChanged(true),
       onPointerUp: (_) => onChanged(false),
       onPointerCancel: (_) => onChanged(false),
-      child: Stack(alignment: Alignment.center, children: [
-        _ButtonFace(size: size, label: label, icon: icon, enabled: enabled, color: color),
-        if (progress > 0)
-          SizedBox(
-            width: size,
-            height: size,
-            child: CustomPaint(painter: _RingPainter(progress)),
-          ),
-      ]),
+      child: _ButtonFace(size: size, label: label, icon: icon, enabled: true),
     );
   }
 }
