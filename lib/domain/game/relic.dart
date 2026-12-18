@@ -10,16 +10,19 @@ import 'souls.dart';
 import 'tuning.dart';
 
 enum Relic {
-  thickWick('두꺼운 심지', '기름이 15% 느리게 닳아요'),
-  bigOilCan('큰 기름통', '기름 최대치 +10'),
-  pilgrimHeart('순례자의 심장', '영혼 최대 +1칸'),
-  glassShade('유리 갓', '시야 +0.5칸'),
-  lightBoots('가벼운 장화', '이동속도 +8%'),
-  ashPouch('재를 모으는 주머니', '얻는 재 +20%');
+  // 마지막 숫자는 수집가 올빼미에게 팔 때 받는 재예요.
+  // 강한 유물은 나중에 값을 따로 정해요(사용자 결정 12/18). 데모는 모두 5개.
+  thickWick('두꺼운 심지', '기름이 15% 느리게 닳아요', Tuning.relicSellPrice),
+  bigOilCan('큰 기름통', '기름 최대치 +10', Tuning.relicSellPrice),
+  pilgrimHeart('순례자의 심장', '영혼 최대 +1칸', Tuning.relicSellPrice),
+  glassShade('유리 갓', '시야 +0.5칸', Tuning.relicSellPrice),
+  lightBoots('가벼운 장화', '이동속도 +8%', Tuning.relicSellPrice),
+  ashPouch('재를 모으는 주머니', '얻는 재 +20%', Tuning.relicSellPrice);
 
   final String koreanName;
   final String description;
-  const Relic(this.koreanName, this.description);
+  final int sellPrice; // 팔 때 받는 재
+  const Relic(this.koreanName, this.description, this.sellPrice);
 
   /// 유물을 얻었을 때 등불·영혼·한 판 배율에 효과를 넣어요.
   void apply(Lantern lantern, Souls souls, RelicBoosts boosts) {
@@ -38,6 +41,27 @@ enum Relic {
         boosts.moveScale *= 1 + Tuning.lightBootsSpeedUp;
       case Relic.ashPouch:
         boosts.ashScale *= 1 + Tuning.ashPouchBonus;
+    }
+  }
+
+  /// 유물을 팔았을 때 [apply]로 넣은 효과를 되돌려요.
+  /// 기름이나 영혼이 새 최대치보다 많으면 최대치까지 줄어요.
+  void remove(Lantern lantern, Souls souls, RelicBoosts boosts) {
+    switch (this) {
+      case Relic.thickWick:
+        lantern.drainScale /= 1 - Tuning.thickWickDrainCut;
+      case Relic.bigOilCan:
+        lantern.maxOil -= Tuning.bigOilCanBonus;
+        if (lantern.oil > lantern.maxOil) lantern.oil = lantern.maxOil;
+      case Relic.pilgrimHeart:
+        souls.max -= Tuning.pilgrimHeartSouls;
+        if (souls.current > souls.max) souls.current = souls.max;
+      case Relic.glassShade:
+        lantern.visionBonus -= Tuning.glassShadeVision;
+      case Relic.lightBoots:
+        boosts.moveScale /= 1 + Tuning.lightBootsSpeedUp;
+      case Relic.ashPouch:
+        boosts.ashScale /= 1 + Tuning.ashPouchBonus;
     }
   }
 

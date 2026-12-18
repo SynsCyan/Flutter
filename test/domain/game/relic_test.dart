@@ -57,6 +57,30 @@ void main() {
     expect(b.ashScale, closeTo(1.2, 1e-9));
   });
 
+  test('유물을 팔면(remove) 얻기 전 숫자로 돌아가요', () {
+    for (final r in Relic.values) {
+      final l = Lantern();
+      final s = Souls(5);
+      final b = RelicBoosts();
+      r.apply(l, s, b);
+      r.remove(l, s, b);
+      expect(l.maxOil, Tuning.oilMax, reason: r.name);
+      expect(l.oil, Tuning.oilMax, reason: r.name);
+      expect(l.drainScale, closeTo(1, 1e-9), reason: r.name);
+      expect(l.visionBonus, closeTo(0, 1e-9), reason: r.name);
+      expect(s.max, 5, reason: r.name);
+      expect(s.current, 5, reason: r.name);
+      expect(b.moveScale, closeTo(1, 1e-9), reason: r.name);
+      expect(b.ashScale, closeTo(1, 1e-9), reason: r.name);
+    }
+  });
+
+  test('데모 유물 판매 값은 모두 재 5개', () {
+    for (final r in Relic.values) {
+      expect(r.sellPrice, 5, reason: r.name);
+    }
+  });
+
   test('이미 가진 유물은 다시 안 나와요', () {
     final rng = Random(1);
     final owned = <Relic>{};

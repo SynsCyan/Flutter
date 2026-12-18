@@ -107,6 +107,30 @@ void main() {
     expect(walk(true), closeTo(plain * 1.08, 0.01));
   });
 
+  test('수집가 올빼미: 가진 유물을 재 5개에 팔면 효과가 바로 사라져요', () {
+    final run = FloorRun.start(seed: 3);
+    for (final r in [Relic.bigOilCan, Relic.lightBoots]) {
+      run.relics.add(r);
+      r.apply(run.lantern, run.souls, run.boosts);
+    }
+    expect(run.sellRelic(Relic.bigOilCan), isFalse, reason: '상점 창에서만 팔아요');
+    goToRoom(run, RoomType.owlShop);
+    run.player.pos = run.owlPos! + const Vec(0, 14);
+    run.update(1 / 60, GameInput()..pressSpecial());
+    expect(run.phase, RunPhase.shopMenu);
+
+    final ash = run.ashCarried;
+    expect(run.sellRelic(Relic.bigOilCan), isTrue);
+    expect(run.ashCarried, ash + Tuning.relicSellPrice);
+    expect(run.relics, {Relic.lightBoots});
+    expect(run.lantern.maxOil, Tuning.oilMax);
+    expect(run.lantern.oil, lessThanOrEqualTo(Tuning.oilMax));
+    expect(run.sellRelic(Relic.bigOilCan), isFalse, reason: '이미 판 유물');
+    expect(run.sellRelic(Relic.lightBoots), isTrue);
+    expect(run.boosts.moveScale, closeTo(1, 1e-9));
+    expect(run.relics, isEmpty);
+  });
+
   test('올빼미 상점: 대화하면 상점 창, 재 10 = 기름 +50, 재 15 = 영혼 1칸', () {
     final run = FloorRun.start(seed: 3);
     goToRoom(run, RoomType.owlShop);

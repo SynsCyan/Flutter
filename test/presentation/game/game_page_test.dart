@@ -1,8 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hello_world/application/game/floor_run.dart';
+import 'package:hello_world/application/game/game_input.dart';
+import 'package:hello_world/domain/game/floor_map.dart';
+import 'package:hello_world/domain/game/geometry.dart';
+import 'package:hello_world/domain/game/relic.dart';
 import 'package:hello_world/infrastructure/game/prefs_ash_vault.dart';
 import 'package:hello_world/presentation/app_routes.dart';
 import 'package:hello_world/presentation/game/game_page.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../application/game/special_rooms_test.dart' as rooms;
 
 void main() {
   testWidgets('게임 화면에 L자 버튼, 영혼·일시정지 버튼이 있어요', (tester) async {
@@ -37,5 +44,29 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1000));
     expect(find.byType(GamePage), findsOneWidget);
     expect(find.text('[성공]'), findsNothing);
+  });
+
+  testWidgets('올빼미 상점 창에서 유물 팔기 버튼을 누르면 재 +5, 유물이 사라져요', (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final run = FloorRun.start(seed: 3);
+    run.relics.add(Relic.glassShade);
+    Relic.glassShade.apply(run.lantern, run.souls, run.boosts);
+    rooms.goToRoom(run, RoomType.owlShop);
+    run.player.pos = run.owlPos! + const Vec(0, 14);
+    run.update(1 / 60, GameInput()..pressSpecial());
+    expect(run.phase, RunPhase.shopMenu);
+
+    await tester.pumpWidget(MaterialApp(home: GamePage(initialRun: run, vault: MemoryAshVault())));
+    await tester.pump(const Duration(milliseconds: 100));
+    final ash = run.ashCarried;
+    expect(find.byKey(const Key('sell_glassShade')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('sell_glassShade')));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(run.ashCarried, ash + 5);
+    expect(run.relics, isEmpty);
+    expect(run.lantern.visionBonus, closeTo(0, 1e-9));
+    expect(find.byKey(const Key('sell_glassShade')), findsNothing);
   });
 }

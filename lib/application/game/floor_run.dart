@@ -548,6 +548,15 @@ class FloorRun implements EnemyWorld {
     return true;
   }
 
+  /// 수집가 올빼미에게 가진 유물을 그 유물의 판매 값(데모는 재 5개)에 팔아요.
+  /// 팔면 그 유물 효과는 바로 사라져요. 상점 창이 아니거나 없는 유물이면 false.
+  bool sellRelic(Relic relic) {
+    if (phase != RunPhase.shopMenu || !relics.remove(relic)) return false;
+    relic.remove(lantern, souls, boosts);
+    ashCarried += relic.sellPrice; // 파는 값에는 재 주머니 배율을 안 붙여요
+    return true;
+  }
+
   void closeShop() {
     if (phase == RunPhase.shopMenu) phase = RunPhase.playing;
   }
