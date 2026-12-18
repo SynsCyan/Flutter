@@ -204,7 +204,7 @@ class _ShopPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _Panel(
-      title: '올빼미 묘지기',
+      title: '올빼미 상인',
       message: '"${run.owlLine ?? '재를 가져왔나? 빛을 나눠 주지.'}" (들고 있는 재 ${run.ashCarried}개)',
       children: [
         // 카운터 위 장식 피규어 2개: 팔지 않고, 누르면 올빼미가 한마디 해요.

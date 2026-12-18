@@ -196,7 +196,7 @@ class RoomLayout {
       case RoomType.treasure:
         tiles[feature.y][feature.x] = Tile.chest; // 보물 상자
       case RoomType.owlShop:
-        tiles[feature.y][feature.x] = Tile.owl; // 올빼미 묘지기
+        tiles[feature.y][feature.x] = Tile.owl; // 올빼미 상인
       case RoomType.trap:
         for (final r in trapRats) {
           spawns.add(EnemySpawn(SpawnKind.rat, r.x, r.y));

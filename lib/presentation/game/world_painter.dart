@@ -171,7 +171,7 @@ class WorldPainter {
     }
   }
 
-  /// 보물 상자, 함정 방 끝의 기름 샘·보상 상자, 올빼미 묘지기.
+  /// 보물 상자, 함정 방 끝의 기름 샘·보상 상자, 올빼미 상인.
   static void _specialObjects(Canvas canvas, FloorRun run, double t) {
     final l = run.layout;
     for (var y = 0; y < l.height; y++) {
@@ -211,7 +211,7 @@ class WorldPainter {
             }
             canvas.drawRect(Rect.fromCenter(center: _o(c + const Vec(0, 1.5)), width: 2, height: 2),
                 Paint()..color = WickColors.chestBand);
-            _text(canvas, '올빼미 묘지기', _o(c - const Vec(0, 13)), 6, WickColors.text, center: true);
+            _text(canvas, '올빼미 상인', _o(c - const Vec(0, 13)), 6, WickColors.text, center: true);
           default:
             break;
         }

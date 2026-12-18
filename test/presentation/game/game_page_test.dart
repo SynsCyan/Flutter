@@ -84,6 +84,7 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(home: GamePage(initialRun: run, vault: MemoryAshVault())));
     await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('올빼미 상인'), findsOneWidget);
     expect(find.text('우는 양초'), findsOneWidget);
     expect(find.text('얼굴 있는 랜턴'), findsOneWidget);
     await tester.tap(find.byKey(const Key('figurine_weepingCandle')));

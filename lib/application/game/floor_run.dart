@@ -177,7 +177,7 @@ class FloorRun implements EnemyWorld {
   Vec? get chestPos =>
       room.type == RoomType.treasure && !room.lootTaken ? _featurePos : null;
 
-  /// 올빼미 묘지기 자리.
+  /// 올빼미 상인 자리.
   Vec? get owlPos => room.type == RoomType.owlShop ? _featurePos : null;
 
   /// 함정 방 끝 보상 자리(아직 안 받았을 때만).
