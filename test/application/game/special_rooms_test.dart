@@ -4,6 +4,7 @@ import 'package:hello_world/application/game/floor_run.dart';
 import 'package:hello_world/application/game/game_input.dart';
 import 'package:hello_world/domain/game/floor_map.dart';
 import 'package:hello_world/domain/game/geometry.dart';
+import 'package:hello_world/domain/game/owl_figurine.dart';
 import 'package:hello_world/domain/game/relic.dart';
 import 'package:hello_world/domain/game/room_layout.dart';
 import 'package:hello_world/domain/game/special_rooms.dart';
@@ -105,6 +106,25 @@ void main() {
 
     final plain = walk(false);
     expect(walk(true), closeTo(plain * 1.08, 0.01));
+  });
+
+  test('올빼미 상점 피규어: 처음엔 비매품 대사, 상점 창이 아니면 아무 말 없음', () {
+    final run = FloorRun.start(seed: 3);
+    expect(run.tapFigurine(OwlFigurine.weepingCandle), isNull);
+    goToRoom(run, RoomType.owlShop);
+    run.player.pos = run.owlPos! + const Vec(0, 14);
+    run.update(1 / 60, GameInput()..pressSpecial());
+    expect(run.phase, RunPhase.shopMenu);
+    expect(run.owlLine, isNull);
+
+    final ash = run.ashCarried;
+    expect(run.tapFigurine(OwlFigurine.weepingCandle), OwlFigurine.notForSale);
+    expect(run.tapFigurine(OwlFigurine.faceLantern), OwlFigurine.notForSale);
+    final again = run.tapFigurine(OwlFigurine.faceLantern)!;
+    expect(OwlFigurine.faceLantern.lines, contains(again));
+    expect(again, isNot(OwlFigurine.notForSale), reason: '같은 말을 연달아 하지 않아요');
+    expect(run.owlLine, again);
+    expect(run.ashCarried, ash, reason: '피규어는 팔지 않아요');
   });
 
   test('수집가 올빼미: 가진 유물을 재 5개에 팔면 효과가 바로 사라져요', () {
