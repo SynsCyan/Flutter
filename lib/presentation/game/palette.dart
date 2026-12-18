@@ -37,5 +37,24 @@ class WickColors {
   static const oil = Color(0xFFFFA43A);
   static const ash = Color(0xFFB8B8C0);
   static const altarStone = Color(0xFF8A8F9E);
+
+  // 특수방
+  static const chest = Color(0xFF8A5A2B);
+  static const chestBand = Color(0xFFE2B354);
+  static const chestOpen = Color(0xFF4A3220);
+  static const springStone = Color(0xFF6E6A5E);
+  static const owl = Color(0xFF7A6A86);
+  static const owlEye = Color(0xFFFFD54A);
+  static const spike = Color(0xFFC9CED8);
+  static const spikeDown = Color(0xFF3A4258);
+  static const crack = Color(0xFF151A28);
+  static const pit = Color(0xFF020308);
+  static const fog = Color(0x553A3450);
+
+  // 미니맵 방 종류
+  static const mapTreasure = Color(0xFFE2B354);
+  static const mapShop = Color(0xFF3FD0C9);
+  static const mapTrap = Color(0xFFFF8A2A);
+  static const mapFog = Color(0xFFA48CC8);
   static const text = Color(0xFFF2EEE3);
 }

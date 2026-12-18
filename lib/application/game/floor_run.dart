@@ -4,7 +4,7 @@
 // "매 프레임 무슨 일이 일어나는지"를 정해요. Flame을 모르는 순수 Dart라서
 // 화면 없이도 테스트할 수 있어요. 화면은 이 상태를 읽어서 그리기만 해요.
 //
-// 테스트 버전 흐름: 무기방 → 묘지 방들 → 보스방(그을음 쥐 왕) → 제단 → 계단
+// 데모 1층 흐름: 무기방 → 묘지 방·보물방·올빼미 상점방·함정 방·짙은 안개 방 → 보스방(그을음 쥐 왕) → 제단 → 계단
 import 'dart:math';
 
 import '../../domain/game/altar.dart';
@@ -16,11 +16,15 @@ import '../../domain/game/lantern.dart';
 import '../../domain/game/luck.dart';
 import '../../domain/game/room_layout.dart';
 import '../../domain/game/souls.dart';
+import '../../domain/game/special_rooms.dart';
 import '../../domain/game/tuning.dart';
 import '../../domain/game/weapon.dart';
 import 'game_input.dart';
 
-enum RunPhase { playing, altarMenu, dead, cleared }
+enum RunPhase { playing, altarMenu, shopMenu, dead, cleared }
+
+/// 특수키로 쓸 수 있는 물건.
+enum Interactable { pedestal, altar, chest, spring, owl }
 
 /// 특수키가 지금 하는 일. 버튼 아이콘도 이걸 따라 바뀌어요.
 enum SpecialAction { talk, select, dodge }
@@ -106,6 +110,11 @@ class FloorRun implements EnemyWorld {
   bool _soulNeedsRelease = false;
   double elapsed = 0;
 
+  // 함정 방: 무너지는 바닥(칸 번호 → 남은 시간)과 구멍(칸 번호 → 다시 메워질 때까지)
+  final Map<int, double> cracking = {};
+  final Map<int, double> pits = {};
+  Vec _lastSafePos = Vec.zero;
+
   FloorRun._(this.character, this.map, this.rng, this.onAshOffered)
       : souls = Souls(character.stats.souls);
 
@@ -134,9 +143,35 @@ class FloorRun implements EnemyWorld {
 
   double get visionRadiusPx => lantern.visionTiles * tileSize;
 
-  Vec? get pedestalPos => room.type == RoomType.weapon
-      ? RoomLayout.centerOf(layout.width ~/ 2, layout.height ~/ 2 - 1)
-      : null;
+  Vec? get pedestalPos => room.type == RoomType.weapon ? _featurePos : null;
+
+  Vec get _featurePos {
+    final f = RoomLayout.smallRoomFeatureTile();
+    return RoomLayout.centerOf(f.x, f.y);
+  }
+
+  /// 보물방 상자 자리(아직 안 열었을 때만).
+  Vec? get chestPos =>
+      room.type == RoomType.treasure && !room.lootTaken ? _featurePos : null;
+
+  /// 올빼미 묘지기 자리.
+  Vec? get owlPos => room.type == RoomType.owlShop ? _featurePos : null;
+
+  /// 함정 방 끝 보상 자리(아직 안 받았을 때만).
+  Vec? get trapLootPos {
+    if (room.type != RoomType.trap || room.lootTaken || room.lootSide == 0) return null;
+    final t = RoomLayout.trapLootTile(room.lootSide);
+    return RoomLayout.centerOf(t.x, t.y);
+  }
+
+  /// 기름이 닳는 배율. 짙은 안개 방은 2배예요.
+  double get oilDrainMultiplier =>
+      room.type == RoomType.fog ? Tuning.fogDrainMultiplier : 1;
+
+  bool spikeUp(int x) => SpikeTimer.isUp(elapsed, x);
+  int _tileKey(int x, int y) => y * layout.width + x;
+  bool isPit(int x, int y) => pits.containsKey(_tileKey(x, y));
+  bool isCracking(int x, int y) => cracking.containsKey(_tileKey(x, y));
 
   Vec? get stairsPos => (room.type == RoomType.boss && (altar?.stairsOpen ?? false))
       ? RoomLayout.centerOf(layout.width ~/ 2, 2)
@@ -153,11 +188,23 @@ class FloorRun implements EnemyWorld {
   bool _near(Vec? p) =>
       p != null && p.distanceTo(player.pos) <= Tuning.interactTiles * tileSize;
 
-  SpecialAction get specialAction {
-    if (pedestalWeapon != null && _near(pedestalPos)) return SpecialAction.select;
-    if (altar != null && _near(altarPos)) return SpecialAction.select;
-    return SpecialAction.dodge;
+  /// 지금 특수키로 쓸 수 있는 가까운 물건.
+  Interactable? get nearbyInteractable {
+    if (pedestalWeapon != null && _near(pedestalPos)) return Interactable.pedestal;
+    if (altar != null && _near(altarPos)) return Interactable.altar;
+    if (_near(chestPos)) return Interactable.chest;
+    if (_near(trapLootPos)) {
+      return room.trapLoot == TrapLoot.oilSpring ? Interactable.spring : Interactable.chest;
+    }
+    if (_near(owlPos)) return Interactable.owl;
+    return null;
   }
+
+  SpecialAction get specialAction => switch (nearbyInteractable) {
+        null => SpecialAction.dodge,
+        Interactable.owl => SpecialAction.talk,
+        _ => SpecialAction.select,
+      };
 
   bool get bossAlive => enemies.any((e) => e.kind.isBoss);
 
@@ -176,13 +223,15 @@ class FloorRun implements EnemyWorld {
     elapsed += dt;
 
     souls.tick(dt);
-    if (lantern.tick(dt)) _fearDamage();
+    if (lantern.tick(dt, drainMultiplier: oilDrainMultiplier)) _fearDamage();
     if (phase != RunPhase.playing) return;
 
     _updateSoulHold(dt, input);
     _updateSpecial(input);
     if (phase != RunPhase.playing) return;
     _movePlayer(dt, input);
+    if (phase != RunPhase.playing) return;
+    _updateTraps(dt);
     if (phase != RunPhase.playing) return;
     _updateAttack(dt, input);
     _updateFlame(input);
@@ -248,8 +297,16 @@ class FloorRun implements EnemyWorld {
   }
 
   void _enterRoom(RoomNode next, Dir? fromDoor) {
+    final firstVisit = !next.visited;
     room = next;
     room.visited = true;
+    if (room.type == RoomType.trap && room.lootSide == 0) {
+      // 들어온 문의 반대편 끝에 보상을 놓아요(위·아래 문이면 오른쪽 끝).
+      room.lootSide = fromDoor == Dir.right ? -1 : 1;
+      room.trapLoot = TrapLoot.roll(rng);
+    }
+    cracking.clear();
+    pits.clear();
     final variant = (map.seed * 31 + room.cell.x * 7 + room.cell.y * 13) % 8;
     layout = RoomLayout.build(room, variant: variant);
     enemies.clear();
@@ -261,10 +318,23 @@ class FloorRun implements EnemyWorld {
         : layout.entryPoint(fromDoor);
     player.knock = Vec.zero;
     player.sidestepTimer = 0;
+    _lastSafePos = player.pos;
+    if (firstVisit) {
+      final name = switch (room.type) {
+        RoomType.fog => '짙은 안개 방 · 기름이 2배로 닳아요',
+        RoomType.trap => '함정 방 · 가시와 무너지는 바닥 조심',
+        RoomType.treasure => '보물방',
+        RoomType.owlShop => '올빼미 상점방',
+        _ => null,
+      };
+      if (name != null) {
+        texts.add(FloatingText(name, player.pos - const Vec(0, 16), ttl: 2));
+      }
+    }
 
     if (!room.cleared) {
       switch (room.type) {
-        case RoomType.graveyard:
+        case RoomType.graveyard || RoomType.fog || RoomType.trap:
           for (final s in layout.spawns) {
             final kind =
                 s.kind == SpawnKind.rat ? EnemyKind.sootRat : EnemyKind.waxBlob;
@@ -288,12 +358,18 @@ class FloorRun implements EnemyWorld {
   bool _solid(int x, int y, {required bool playerMove}) {
     switch (layout.tileAt(x, y)) {
       case Tile.floor:
+      case Tile.spike:
         return false;
+      case Tile.crumble:
+        return isPit(x, y); // 무너져 구멍이 난 칸은 못 지나가요
       case Tile.door:
         return !(playerMove && doorsOpen);
       case Tile.wall:
       case Tile.grave:
       case Tile.pedestal:
+      case Tile.chest:
+      case Tile.spring:
+      case Tile.owl:
         return true;
     }
   }
@@ -339,22 +415,111 @@ class FloorRun implements EnemyWorld {
 
   void _updateSpecial(GameInput input) {
     if (!input.takeSpecial()) return;
-    switch (specialAction) {
-      case SpecialAction.select:
-        if (pedestalWeapon != null && _near(pedestalPos)) {
-          // 받침대 무기와 들고 있던 무기를 바꿔요. 다시 누르면 되돌릴 수 있어요.
-          final old = player.weapon;
-          player.weapon = pedestalWeapon!;
-          pedestalWeapon = old;
-          texts.add(FloatingText(player.weapon.koreanName, player.pos - const Vec(0, 12)));
-        } else if (altar != null) {
-          phase = RunPhase.altarMenu;
-        }
-      case SpecialAction.dodge:
+    switch (nearbyInteractable) {
+      case null:
         sidestep(input.move);
-      case SpecialAction.talk:
-        break;
+      case Interactable.pedestal:
+        // 받침대 무기와 들고 있던 무기를 바꿔요. 다시 누르면 되돌릴 수 있어요.
+        final old = player.weapon;
+        player.weapon = pedestalWeapon!;
+        pedestalWeapon = old;
+        texts.add(FloatingText(player.weapon.koreanName, player.pos - const Vec(0, 12)));
+      case Interactable.altar:
+        phase = RunPhase.altarMenu;
+      case Interactable.chest:
+        _openChest();
+      case Interactable.spring:
+        lantern.fill();
+        room.lootTaken = true;
+        texts.add(FloatingText('기름 가득', player.pos - const Vec(0, 12)));
+      case Interactable.owl:
+        phase = RunPhase.shopMenu;
     }
+  }
+
+  /// 보물방 상자: 기름 +40과 재 5 (유물이 정해지기 전 기본값).
+  /// 함정 방 보상 상자: 기름 +30 또는 재 5 중 하나(50:50, 기본값).
+  void _openChest() {
+    room.lootTaken = true;
+    final at = player.pos - const Vec(0, 12);
+    if (room.type == RoomType.treasure) {
+      lantern.refill(Tuning.treasureOil);
+      ashCarried += Tuning.treasureAsh;
+      texts.add(FloatingText('기름 +${Tuning.treasureOil.toInt()} · 재 +${Tuning.treasureAsh}', at, ttl: 1.5));
+    } else if (rng.nextBool()) {
+      lantern.refill(Tuning.trapChestOil);
+      texts.add(FloatingText('기름 +${Tuning.trapChestOil.toInt()}', at, ttl: 1.5));
+    } else {
+      ashCarried += Tuning.trapChestAsh;
+      texts.add(FloatingText('재 +${Tuning.trapChestAsh}', at, ttl: 1.5));
+    }
+  }
+
+  // ───────────────────────── 함정 방 ─────────────────────────
+
+  /// 가시: 올라와 있을 때 밟으면 맞아요(옆걸음 중에는 무적이라 괜찮아요).
+  /// 무너지는 바닥: 밟고 0.7초 뒤 구멍이 나요. 그때 위에 있으면 영혼 1칸을 잃고
+  /// 마지막으로 안전했던 자리로 돌아가요. 구멍은 3초 뒤 다시 메워져요.
+  void _updateTraps(double dt) {
+    if (cracking.isEmpty && pits.isEmpty && room.type != RoomType.trap) return;
+    for (final k in pits.keys.toList()) {
+      pits[k] = pits[k]! - dt;
+      if (pits[k]! <= 0) pits.remove(k);
+    }
+    final tx = (player.pos.x / tileSize).floor();
+    final ty = (player.pos.y / tileSize).floor();
+    final under = layout.tileAt(tx, ty);
+    if (under == Tile.crumble && !isPit(tx, ty)) {
+      cracking.putIfAbsent(_tileKey(tx, ty), () => Tuning.crumbleDelay);
+    }
+    for (final k in cracking.keys.toList()) {
+      cracking[k] = cracking[k]! - dt;
+      if (cracking[k]! > 0) continue;
+      cracking.remove(k);
+      pits[k] = Tuning.pitSeconds;
+      if (k == _tileKey(tx, ty)) _fallIntoPit();
+    }
+    if (under == Tile.spike && spikeUp(tx)) {
+      _hitPlayer(RoomLayout.centerOf(tx, ty) + Vec(player.facing.x * 4, player.facing.y * 4));
+    }
+    if (under == Tile.floor && phase == RunPhase.playing) _lastSafePos = player.pos;
+  }
+
+  void _fallIntoPit() {
+    souls.loseOne();
+    souls.grantInvulnerability(Tuning.invulnerableSeconds);
+    player.pos = _lastSafePos;
+    player.knock = Vec.zero;
+    player.sidestepTimer = 0;
+    texts.add(FloatingText('떨어졌어요!', player.pos - const Vec(0, 12)));
+    if (souls.isDead) _die();
+  }
+
+  // ───────────────────────── 올빼미 상점 ─────────────────────────
+
+  bool canBuy(ShopItem item) {
+    if (ashCarried < item.price) return false;
+    return switch (item) {
+      ShopItem.oil => lantern.oil < Tuning.oilMax,
+      ShopItem.soulShard => souls.current < souls.max,
+    };
+  }
+
+  /// 재를 내고 물건을 사요. 살 수 없으면 false.
+  bool buy(ShopItem item) {
+    if (phase != RunPhase.shopMenu || !canBuy(item)) return false;
+    ashCarried -= item.price;
+    switch (item) {
+      case ShopItem.oil:
+        lantern.refill(Tuning.shopOilAmount.toDouble());
+      case ShopItem.soulShard:
+        souls.heal(1);
+    }
+    return true;
+  }
+
+  void closeShop() {
+    if (phase == RunPhase.shopMenu) phase = RunPhase.playing;
   }
 
   /// 짧은 옆걸음: 1칸을 빠르게 옮기며 그동안 무적이에요.

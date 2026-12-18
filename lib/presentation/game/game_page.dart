@@ -1,7 +1,7 @@
 // presentation 계층: 1층 게임 화면 (테스트 버전)
 //
-// Flame 게임 화면 위에 터치 버튼, 미니맵, 제단 창, 죽음·클리어 창을 겹쳐 그려요.
-// 동선: 게임 시작 [성공] → 이 화면(1층 무기방) → … → 계단 → 클리어 창 → 홈
+// Flame 게임 화면 위에 터치 버튼, 미니맵, 제단 창, 올빼미 상점 창, 죽음·클리어 창을 겹쳐 그려요.
+// 동선: 메인 [게임 시작] → 이 화면(1층 무기방) → … → 계단 → 클리어 창 → 홈
 import 'dart:math';
 
 import 'package:flame/game.dart';
@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../application/game/floor_run.dart';
 import '../../application/game/game_input.dart';
 import '../../domain/game/altar.dart';
+import '../../domain/game/special_rooms.dart';
 import '../../infrastructure/game/prefs_ash_vault.dart';
 import '../app_routes.dart';
 import 'keyboard_controls.dart';
@@ -120,6 +121,11 @@ class _GamePageState extends State<GamePage> {
             _run.closeAltarMenu();
             setState(() {});
           }),
+        if (phase == RunPhase.shopMenu)
+          _ShopPanel(run: _run, onChanged: () => setState(() {}), onClose: () {
+            _run.closeShop();
+            setState(() {});
+          }),
         if (phase == RunPhase.dead)
           _Panel(
             title: '등불이 꺼졌어요',
@@ -176,6 +182,60 @@ class _Panel extends StatelessWidget {
               ...children,
             ]),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 올빼미 상점 창: 들고 있는 재로 기름이나 영혼 조각을 사요(가격은 기본값).
+class _ShopPanel extends StatelessWidget {
+  final FloorRun run;
+  final VoidCallback onChanged;
+  final VoidCallback onClose;
+  const _ShopPanel({required this.run, required this.onChanged, required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    return _Panel(
+      title: '올빼미 묘지기',
+      message: '"재를 가져왔나? 빛을 나눠 주지." (들고 있는 재 ${run.ashCarried}개)',
+      children: [
+        for (final item in ShopItem.values) ...[
+          _shopButton(item),
+          const SizedBox(height: 8),
+        ],
+        FilledButton(key: const Key('shop_close'), onPressed: onClose, child: const Text('닫기')),
+      ],
+    );
+  }
+
+  Widget _shopButton(ShopItem item) {
+    final on = run.canBuy(item);
+    final why = on
+        ? null
+        : run.ashCarried < item.price
+            ? '재가 모자라요'
+            : (item == ShopItem.oil ? '기름이 가득해요' : '영혼이 가득해요');
+    return GestureDetector(
+      key: Key('shop_${item.name}'),
+      onTap: on
+          ? () {
+              run.buy(item);
+              onChanged();
+            }
+          : null,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+        decoration: BoxDecoration(
+          color: on ? const Color(0xFF242B45) : const Color(0xFF1A1E2E),
+          border: Border.all(color: on ? WickColors.mapShop : const Color(0xFF3A4566)),
+        ),
+        child: Text(
+          '${item.koreanName}  ·  재 ${item.price}${why == null ? '' : '  ($why)'}',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: on ? WickColors.text : const Color(0xFF6B6F80), fontSize: 13),
         ),
       ),
     );

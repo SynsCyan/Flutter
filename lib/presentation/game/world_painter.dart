@@ -11,7 +11,9 @@ import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle, Te
 import '../../application/game/floor_run.dart';
 import '../../domain/game/enemy.dart';
 import '../../domain/game/geometry.dart';
+import '../../domain/game/floor_map.dart';
 import '../../domain/game/room_layout.dart';
+import '../../domain/game/special_rooms.dart';
 import '../../domain/game/tuning.dart';
 import 'palette.dart';
 
@@ -41,6 +43,7 @@ class WorldPainter {
     canvas.translate(cam.x.roundToDouble(), cam.y.roundToDouble());
     _tiles(canvas, run);
     _pedestal(canvas, run);
+    _specialObjects(canvas, run, t);
     _altarAndStairs(canvas, run, t);
     for (final w in run.puddles) {
       if (!run.isVisible(w.pos)) continue;
@@ -70,6 +73,7 @@ class WorldPainter {
     canvas.restore();
 
     if (run.room.type.isDark) _darkness(canvas, run, cam, t);
+    if (run.room.type == RoomType.fog) _fog(canvas, t);
 
     canvas.save();
     canvas.translate(cam.x.roundToDouble(), cam.y.roundToDouble());
@@ -106,6 +110,41 @@ class WorldPainter {
                 Paint()..color = WickColors.grave);
             canvas.drawRect(Rect.fromLTWH(r.left + 3, r.top + 12, 10, 3),
                 Paint()..color = WickColors.graveDark);
+          case Tile.chest:
+          case Tile.spring:
+          case Tile.owl:
+            canvas.drawRect(r, Paint()..color = lit ? WickColors.floorLit : WickColors.floorA);
+          case Tile.spike:
+            canvas.drawRect(r, Paint()..color = (x + y).isEven ? WickColors.floorA : WickColors.floorB);
+            final up = run.spikeUp(x);
+            for (var i = 0; i < 3; i++) {
+              final cx = r.left + 3 + i * 5.0;
+              if (up) {
+                final path = Path()
+                  ..moveTo(cx - 2, r.bottom - 3)
+                  ..lineTo(cx, r.top + 3)
+                  ..lineTo(cx + 2, r.bottom - 3)
+                  ..close();
+                canvas.drawPath(path, Paint()..color = WickColors.spike);
+              } else {
+                canvas.drawRect(Rect.fromLTWH(cx - 1, r.top + 7, 2, 2), Paint()..color = WickColors.spikeDown);
+              }
+            }
+          case Tile.crumble:
+            if (run.isPit(x, y)) {
+              canvas.drawRect(r, Paint()..color = WickColors.pit);
+              break;
+            }
+            final shaking = run.isCracking(x, y);
+            final dx = shaking ? math.sin(run.elapsed * 60 + x) * 1 : 0.0;
+            canvas.drawRect(r.shift(Offset(dx, 0)),
+                Paint()..color = shaking ? const Color(0xFF3A3040) : const Color(0xFF2E3550));
+            final crack = Paint()
+              ..color = WickColors.crack
+              ..strokeWidth = 1;
+            canvas.drawLine(Offset(r.left + 3 + dx, r.top + 4), Offset(r.left + 8 + dx, r.top + 9), crack);
+            canvas.drawLine(Offset(r.left + 8 + dx, r.top + 9), Offset(r.left + 6 + dx, r.bottom - 2), crack);
+            canvas.drawLine(Offset(r.left + 8 + dx, r.top + 9), Offset(r.right - 3 + dx, r.top + 7), crack);
           case Tile.door:
             canvas.drawRect(r, Paint()..color = run.doorsOpen ? WickColors.doorOpen : WickColors.doorClosed);
             if (!run.doorsOpen) {
@@ -129,6 +168,65 @@ class WorldPainter {
       canvas.drawRect(Rect.fromCenter(center: _o(p - const Vec(0, 0)), width: 6, height: 2),
           Paint()..color = WickColors.retrieverDark);
       _text(canvas, w.koreanName, _o(p + const Vec(0, 12)), 6, WickColors.text, center: true);
+    }
+  }
+
+  /// 보물 상자, 함정 방 끝의 기름 샘·보상 상자, 올빼미 묘지기.
+  static void _specialObjects(Canvas canvas, FloorRun run, double t) {
+    final l = run.layout;
+    for (var y = 0; y < l.height; y++) {
+      for (var x = 0; x < l.width; x++) {
+        final tile = l.tileAt(x, y);
+        if (tile != Tile.chest && tile != Tile.spring && tile != Tile.owl) continue;
+        final c = RoomLayout.centerOf(x, y);
+        if (!run.isVisible(c, margin: 8)) continue;
+        final used = run.room.lootTaken;
+        switch (tile) {
+          case Tile.chest:
+            final body = Rect.fromCenter(center: _o(c + const Vec(0, 2)), width: 13, height: 9);
+            canvas.drawRect(body, Paint()..color = used ? WickColors.chestOpen : WickColors.chest);
+            if (used) {
+              canvas.drawRect(Rect.fromLTWH(body.left, body.top - 5, 13, 3), Paint()..color = WickColors.chest);
+            } else {
+              canvas.drawRect(Rect.fromLTWH(body.left, body.top + 3, 13, 2), Paint()..color = WickColors.chestBand);
+              canvas.drawRect(Rect.fromCenter(center: body.center, width: 3, height: 3), Paint()..color = WickColors.chestBand);
+            }
+            final name = run.room.type == RoomType.trap ? TrapLoot.rewardChest.koreanName : '보물 상자';
+            _text(canvas, used ? '빈 상자' : name, _o(c - const Vec(0, 12)), 6, WickColors.text, center: true);
+          case Tile.spring:
+            canvas.drawOval(Rect.fromCenter(center: _o(c + const Vec(0, 2)), width: 15, height: 10),
+                Paint()..color = WickColors.springStone);
+            final wobble = math.sin(t * 5) * 0.6;
+            canvas.drawOval(Rect.fromCenter(center: _o(c + Vec(0, 2 + wobble)), width: 10, height: 6),
+                Paint()..color = used ? WickColors.pit : WickColors.oil);
+            _text(canvas, used ? '마른 샘' : TrapLoot.oilSpring.koreanName, _o(c - const Vec(0, 11)), 6,
+                WickColors.text, center: true);
+          case Tile.owl:
+            final body = Rect.fromCenter(center: _o(c), width: 12, height: 14);
+            canvas.drawRRect(RRect.fromRectAndRadius(body, const Radius.circular(5)), Paint()..color = WickColors.owl);
+            final blink = (t * 0.7 % 3) < 0.12;
+            for (final dx in const [-3.0, 3.0]) {
+              canvas.drawRect(Rect.fromCenter(center: _o(c + Vec(dx, -2)), width: 4, height: blink ? 1 : 4),
+                  Paint()..color = WickColors.owlEye);
+            }
+            canvas.drawRect(Rect.fromCenter(center: _o(c + const Vec(0, 1.5)), width: 2, height: 2),
+                Paint()..color = WickColors.chestBand);
+            _text(canvas, '올빼미 묘지기', _o(c - const Vec(0, 13)), 6, WickColors.text, center: true);
+          default:
+            break;
+        }
+      }
+    }
+  }
+
+  /// 짙은 안개: 어둠 위에 보랏빛 안개를 천천히 흘려요.
+  static void _fog(Canvas canvas, double t) {
+    canvas.drawRect(const Rect.fromLTWH(0, 0, screenWidth, screenHeight), Paint()..color = WickColors.fog);
+    for (var i = 0; i < 5; i++) {
+      final x = (t * 8 + i * 90) % (screenWidth + 120) - 60;
+      final y = 30.0 + i * 30 + math.sin(t * 0.7 + i) * 6;
+      canvas.drawOval(Rect.fromCenter(center: Offset(x, y), width: 120, height: 26),
+          Paint()..color = const Color(0x223A3450));
     }
   }
 
