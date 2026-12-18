@@ -14,6 +14,7 @@ import '../../domain/game/floor_map.dart';
 import '../../domain/game/geometry.dart';
 import '../../domain/game/lantern.dart';
 import '../../domain/game/luck.dart';
+import '../../domain/game/owl_figurine.dart';
 import '../../domain/game/room_layout.dart';
 import '../../domain/game/relic.dart';
 import '../../domain/game/souls.dart';
@@ -107,6 +108,15 @@ class FloorRun implements EnemyWorld {
 
   /// 이번 판에 모은 유물.
   final Set<Relic> relics = {};
+
+  /// 상점 창에서 올빼미가 지금 하는 말. null이면 기본 인사를 보여 줘요.
+  String? owlLine;
+
+  /// 이번 판에 한 번이라도 눌러 본 카운터 피규어.
+  final Set<OwlFigurine> _figurinesSeen = {};
+
+  /// 피규어 대사 고르기용. 게임 흐름(rng)과 따로 두어서 눌러도 지도·보상이 안 바뀌어요.
+  final Random _chatRng = Random();
 
   /// 마지막으로 얻은 유물(화면에 설명을 잠깐 보여 줄 때 써요).
   Relic? lastRelic;
@@ -446,6 +456,7 @@ class FloorRun implements EnemyWorld {
         room.lootTaken = true;
         texts.add(FloatingText('기름 가득', player.pos - const Vec(0, 12)));
       case Interactable.owl:
+        owlLine = null;
         phase = RunPhase.shopMenu;
     }
   }
@@ -555,6 +566,14 @@ class FloorRun implements EnemyWorld {
     relic.remove(lantern, souls, boosts);
     ashCarried += relic.sellPrice; // 파는 값에는 재 주머니 배율을 안 붙여요
     return true;
+  }
+
+  /// 상점 카운터의 장식 피규어를 눌러요. 팔지 않는 물건이라 올빼미가 대사만 해요.
+  /// 처음 누르면 "이건 비매품이야.", 그 뒤로는 무작위 대사예요. 상점 창이 아니면 null.
+  String? tapFigurine(OwlFigurine figurine) {
+    if (phase != RunPhase.shopMenu) return null;
+    final firstTime = _figurinesSeen.add(figurine);
+    return owlLine = figurine.pickLine(_chatRng, firstTime: firstTime, last: owlLine);
   }
 
   void closeShop() {

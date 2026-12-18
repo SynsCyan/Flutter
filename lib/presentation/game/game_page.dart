@@ -10,10 +10,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../application/game/floor_run.dart';
 import '../../application/game/game_input.dart';
 import '../../domain/game/altar.dart';
+import '../../domain/game/owl_figurine.dart';
 import '../../domain/game/relic.dart';
 import '../../domain/game/special_rooms.dart';
 import '../../infrastructure/game/prefs_ash_vault.dart';
 import '../app_routes.dart';
+import 'figurine_painter.dart';
 import 'keyboard_controls.dart';
 import 'mini_map.dart';
 import 'palette.dart';
@@ -173,7 +175,9 @@ class _Panel extends StatelessWidget {
               color: const Color(0xFF151A2C),
               border: Border.all(color: WickColors.oil, width: 2),
             ),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
+            // 가로 화면이 낮은 휴대폰에서도 창이 잘리지 않게 넘치면 위아래로 밀어서 봐요.
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height - 24),
+            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(title, style: const TextStyle(color: WickColors.text, fontSize: 20, fontWeight: FontWeight.bold)),
               if (message != null) ...[
                 const SizedBox(height: 8),
@@ -181,7 +185,7 @@ class _Panel extends StatelessWidget {
               ],
               const SizedBox(height: 16),
               ...children,
-            ]),
+            ])),
           ),
         ),
       ),
@@ -201,8 +205,16 @@ class _ShopPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return _Panel(
       title: '올빼미 묘지기',
-      message: '"재를 가져왔나? 빛을 나눠 주지." (들고 있는 재 ${run.ashCarried}개)',
+      message: '"${run.owlLine ?? '재를 가져왔나? 빛을 나눠 주지.'}" (들고 있는 재 ${run.ashCarried}개)',
       children: [
+        // 카운터 위 장식 피규어 2개: 팔지 않고, 누르면 올빼미가 한마디 해요.
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (final f in OwlFigurine.values) ...[
+            _figurineButton(f),
+            if (f != OwlFigurine.values.last) const SizedBox(width: 18),
+          ],
+        ]),
+        const SizedBox(height: 10),
         for (final item in ShopItem.values) ...[
           _shopButton(item),
           const SizedBox(height: 8),
@@ -219,6 +231,30 @@ class _ShopPanel extends StatelessWidget {
         ],
         FilledButton(key: const Key('shop_close'), onPressed: onClose, child: const Text('닫기')),
       ],
+    );
+  }
+
+  Widget _figurineButton(OwlFigurine figurine) {
+    return GestureDetector(
+      key: Key('figurine_${figurine.name}'),
+      onTap: () {
+        run.tapFigurine(figurine);
+        onChanged();
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 40,
+          height: 46,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: const Color(0xFF2A2420),
+            border: Border.all(color: const Color(0xFF5A4A3A)),
+          ),
+          child: CustomPaint(painter: FigurinePainter(figurine)),
+        ),
+        const SizedBox(height: 3),
+        Text(figurine.koreanName, style: const TextStyle(color: Color(0xFF9A93A8), fontSize: 10)),
+      ]),
     );
   }
 
