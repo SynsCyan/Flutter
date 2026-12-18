@@ -3,14 +3,14 @@
 // - 왼쪽 절반: 손가락을 댄 곳이 가운데인 가상 조이스틱(이동)
 // - 오른쪽 아래: 큰 일반 공격 버튼, 그 위에 랜턴 불꽃 버튼, 왼쪽에 특수키 (L자)
 // - 오른쪽 위: 일시정지 아래의 작은 영혼 넣기 버튼(1초 길게 누르기)
-// 컴퓨터에서 시험할 때는 키보드도 돼요: WASD/화살표 이동, J 공격, K 불꽃, L 특수키, H 영혼 넣기.
+// 컴퓨터에서 시험할 때는 키보드도 돼요: keyboard_controls.dart (화살표 이동, D 공격, S 랜턴 공격, A 특수키)
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/game/floor_run.dart';
 import '../../application/game/game_input.dart';
 import '../../domain/game/geometry.dart';
+import 'keyboard_controls.dart';
 import 'palette.dart';
 
 class TouchControls extends StatefulWidget {
@@ -36,7 +36,7 @@ class _TouchControlsState extends State<TouchControls> {
   int? _stickPointer;
   Offset? _stickOrigin;
   Offset? _stickNow;
-  final Set<LogicalKeyboardKey> _keys = {};
+  final KeyboardControls _keyboard = KeyboardControls();
   final FocusNode _focus = FocusNode();
 
   GameInput get input => widget.input;
@@ -58,32 +58,12 @@ class _TouchControlsState extends State<TouchControls> {
     input.move = Vec(d.dx, d.dy);
   }
 
-  Vec _keyboardMove() {
-    var x = 0.0, y = 0.0;
-    bool k(LogicalKeyboardKey a, LogicalKeyboardKey b) =>
-        _keys.contains(a) || _keys.contains(b);
-    if (k(LogicalKeyboardKey.keyA, LogicalKeyboardKey.arrowLeft)) x -= 1;
-    if (k(LogicalKeyboardKey.keyD, LogicalKeyboardKey.arrowRight)) x += 1;
-    if (k(LogicalKeyboardKey.keyW, LogicalKeyboardKey.arrowUp)) y -= 1;
-    if (k(LogicalKeyboardKey.keyS, LogicalKeyboardKey.arrowDown)) y += 1;
-    return Vec(x, y).normalized;
-  }
+  Vec _keyboardMove() => _keyboard.move;
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
-    final key = e.logicalKey;
-    if (e is KeyDownEvent) {
-      _keys.add(key);
-      if (key == LogicalKeyboardKey.keyK) input.pressFlame();
-      if (key == LogicalKeyboardKey.keyL) input.pressSpecial();
-      if (key == LogicalKeyboardKey.escape) widget.onPause();
-    } else if (e is KeyUpEvent) {
-      _keys.remove(key);
-    }
-    input.attackHeld = _keys.contains(LogicalKeyboardKey.keyJ) ||
-        _keys.contains(LogicalKeyboardKey.space);
-    input.soulHeld = _keys.contains(LogicalKeyboardKey.keyH);
+    final used = _keyboard.handle(e, input, onPause: widget.onPause);
     if (_stickOrigin == null) input.move = _keyboardMove();
-    return KeyEventResult.handled;
+    return used ? KeyEventResult.handled : KeyEventResult.ignored;
   }
 
   @override
