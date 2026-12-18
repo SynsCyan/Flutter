@@ -19,7 +19,7 @@ enum TrapLoot {
       rng.nextBool() ? TrapLoot.oilSpring : TrapLoot.rewardChest;
 }
 
-/// 올빼미 묘지기가 재를 받고 파는 것(기본값).
+/// 올빼미 상인가 재를 받고 파는 것(기본값).
 /// 올빼미는 수집가라서 플레이어가 가진 유물을 재로 사들이기도 해요(FloorRun.sellRelic).
 /// 유물 팔기(영혼 1칸 = 유물 1개)와 열쇠는 본편에서 넣어요.
 enum ShopItem {
