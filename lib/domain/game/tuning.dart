@@ -50,4 +50,27 @@ class Tuning {
 
   // ── 1층 ──
   static const int floor1Rooms = 8; // 무기방은 빼고 셈
+  static const int floor1FogRooms = 1; // 데모 1층은 안개방 꼭 1개 (사용자 결정 12/18)
+  static const double fogChance = 0.5; // 2층부터: 50%로 안개방 1개
+
+  // ── 짙은 안개 방 ──
+  static const double fogDrainMultiplier = 2; // 기름이 2배로 닳아요
+
+  // ── 보물방 상자 (유물이 정해지기 전까지 기름·재, 기본값) ──
+  static const double treasureOil = 40;
+  static const int treasureAsh = 5;
+
+  // ── 함정 방 (기본값) ──
+  static const double spikePeriod = 2; // 가시가 한 번 오르내리는 시간
+  static const double spikeUpSeconds = 0.9; // 그중 올라와 있는 시간
+  static const double spikeWaveOffset = 0.25; // 옆 칸과 어긋나는 시간
+  static const double crumbleDelay = 0.7; // 밟고 나서 무너지기까지
+  static const double pitSeconds = 3; // 구멍이 다시 메워지기까지
+  static const double trapChestOil = 30; // 보상 상자: 기름 +30 또는 재 5
+  static const int trapChestAsh = 5;
+
+  // ── 올빼미 상점 (재로 사기, 기본값) ──
+  static const int shopOilPrice = 10; // 재 10 = 기름 +50
+  static const int shopOilAmount = 50;
+  static const int shopSoulPrice = 15; // 재 15 = 영혼 1칸 회복
 }

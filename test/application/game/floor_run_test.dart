@@ -90,7 +90,7 @@ void main() {
     final run = FloorRun.start(seed: 7);
     final d = run.room.doors.first;
     walkThroughDoor(run, d);
-    expect(run.room.type, anyOf(RoomType.graveyard, RoomType.boss));
+    expect(run.room.type.hasEnemies, isTrue, reason: '묘지·안개·함정·보스방은 적이 있어요');
     expect(run.enemies, isNotEmpty);
     expect(run.doorsOpen, isFalse);
     expect(run.room.type.isDark, isTrue);

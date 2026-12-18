@@ -37,6 +37,61 @@ void main() {
     }
   });
 
+  test('매 층 상점·보물·함정·보스방은 꼭 1개, 데모 1층은 안개방 1개, 나머지는 묘지 방', () {
+    for (var seed = 0; seed < 200; seed++) {
+      final m = FloorGenerator.generate(seed: seed);
+      int count(RoomType t) => m.rooms.values.where((r) => r.type == t).length;
+      expect(count(RoomType.weapon), 1, reason: 'seed $seed');
+      expect(count(RoomType.boss), 1);
+      expect(count(RoomType.treasure), 1);
+      expect(count(RoomType.owlShop), 1);
+      expect(count(RoomType.trap), 1);
+      expect(count(RoomType.fog), 1);
+      expect(count(RoomType.graveyard), 3);
+    }
+    // 2층부터는 안개방이 0개 또는 1개(50%)
+    final fogs = <int>{};
+    for (var seed = 0; seed < 50; seed++) {
+      final m = FloorGenerator.generate(seed: seed, floor: 2);
+      final n = m.rooms.values.where((r) => r.type == RoomType.fog).length;
+      expect(n, lessThanOrEqualTo(1));
+      expect(m.rooms.values.where((r) => r.type == RoomType.owlShop).length, 1);
+      fogs.add(n);
+    }
+    expect(fogs, {0, 1});
+  });
+
+  test('함정 방 틀은 25×9, 가시와 무너지는 바닥이 있고 문 자리는 안전해요', () {
+    expect(RoomLayout.trapTemplate.length, 9);
+    for (final row in RoomLayout.trapTemplate) {
+      expect(row.length, 25);
+    }
+    final node = RoomNode(const Cell(3, 3), RoomType.trap)
+      ..doors.addAll(Dir.values);
+    final l = RoomLayout.build(node);
+    final tiles = [for (var y = 0; y < 9; y++) for (var x = 0; x < 25; x++) l.tileAt(x, y)];
+    expect(tiles, contains(Tile.spike));
+    expect(tiles, contains(Tile.crumble));
+    for (final d in Dir.values) {
+      final p = l.entryPoint(d);
+      expect(l.tileAt(p.x ~/ 16, p.y ~/ 16), Tile.floor, reason: '$d 문 안쪽은 바닥');
+    }
+    expect(l.spawns.length, 2, reason: '함정 방은 적을 적게');
+  });
+
+  test('보물방엔 상자, 상점방엔 올빼미, 둘 다 밝고 적이 없어요', () {
+    final t = RoomLayout.build(RoomNode(const Cell(3, 3), RoomType.treasure)..doors.add(Dir.left));
+    final o = RoomLayout.build(RoomNode(const Cell(3, 3), RoomType.owlShop)..doors.add(Dir.left));
+    final f = RoomLayout.smallRoomFeatureTile();
+    expect(t.tileAt(f.x, f.y), Tile.chest);
+    expect(o.tileAt(f.x, f.y), Tile.owl);
+    expect(RoomType.treasure.isDark, isFalse);
+    expect(RoomType.owlShop.isDark, isFalse);
+    expect(RoomType.fog.isDark, isTrue);
+    expect(RoomType.trap.isDark, isTrue);
+    expect(t.spawns, isEmpty);
+  });
+
   test('방 크기: 무기방 11×7, 묘지 방 15×9, 보스방 19×13', () {
     expect(RoomLayout.sizeFor(RoomType.weapon), (w: 11, h: 7));
     expect(RoomLayout.sizeFor(RoomType.graveyard), (w: 15, h: 9));

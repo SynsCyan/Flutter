@@ -1,6 +1,7 @@
 // presentation 계층: 오른쪽 위 작은 층 지도(미니맵)
 //
 // 가 본 방만 보여요. 등불 기름이 70 이상이면 지금 방의 옆방 종류까지 미리 보여요.
+// 방 안의 작은 네모 색: 빨강 보스방, 노랑 보물방, 청록 올빼미 상점방, 주황 함정 방, 보라 안개 방.
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/game/floor_run.dart';
@@ -61,8 +62,16 @@ class _MiniMapPainter extends CustomPainter {
         color = r.cleared ? const Color(0xFF7D86A3) : const Color(0xFF4B556E);
       }
       canvas.drawRect(rect, Paint()..color = color);
-      if (r.type == RoomType.boss && (r.visited || peek)) {
-        canvas.drawRect(rect.deflate(cell * 0.18), Paint()..color = WickColors.danger);
+      final mark = switch (r.type) {
+        RoomType.boss => WickColors.danger,
+        RoomType.treasure => WickColors.mapTreasure,
+        RoomType.owlShop => WickColors.mapShop,
+        RoomType.trap => WickColors.mapTrap,
+        RoomType.fog => WickColors.mapFog,
+        _ => null,
+      };
+      if (mark != null && (r.visited || peek)) {
+        canvas.drawRect(rect.deflate(cell * 0.18), Paint()..color = mark);
       }
     }
   }

@@ -1,13 +1,17 @@
 // domain 계층: 방 하나의 모양(타일 배치)
 //
-// 방 크기(칸, 가로×세로): 작은 방 11×7(무기방), 기본 방 15×9(묘지 방), 큰 방 19×13(보스방).
+// 방 크기(칸, 가로×세로): 작은 방 11×7(무기방·보물방·올빼미 상점방),
+// 기본 방 15×9(묘지 방·짙은 안개 방), 긴 방 25×9(함정 방), 큰 방 19×13(보스방).
 // 테두리는 벽이고, 옆방으로 이어지는 쪽 벽 한가운데에 문이 있어요.
 // 묘지 방은 손으로 그린 배치 틀 4개 중 하나를 고르고, 좌우로 뒤집어 8가지로 써요.
+// 짙은 안개 방도 묘지 방 틀을 그대로 써요(기름만 2배로 닳아요).
 import 'floor_map.dart';
 import 'geometry.dart';
+import 'special_rooms.dart';
 import 'tuning.dart';
 
-enum Tile { floor, wall, door, grave, pedestal }
+/// floor·spike·crumble은 걸어 다닐 수 있고, 나머지는 막혀 있어요(문은 열렸을 때만 지나가요).
+enum Tile { floor, wall, door, grave, pedestal, spike, crumble, chest, spring, owl }
 
 enum SpawnKind { rat, blob }
 
@@ -103,6 +107,31 @@ class RoomLayout {
     ],
   ];
 
+  /// 함정 방 틀(25×9, 옆으로 스크롤). ^ = 가시(오르내림), c = 무너지는 바닥, r = 그을음 쥐.
+  /// 가시 2줄 → 무너지는 바닥 2줄이 번갈아 나오고, 그 사이 한 줄은 쉬는 자리예요.
+  /// 가운데 세로줄(x=12)은 위·아래 문으로 들어올 때 서는 자리라 비워 둬요.
+  /// 보상(기름 샘 또는 보상 상자)은 들어온 쪽의 반대편 끝 위쪽(x=2 또는 22, y=2)에 놓여요.
+  static const List<String> trapTemplate = [
+    '#########################',
+    '#...^^.cc.^^.cc.^^.cc...#',
+    '#...^^.cc.^^.cc.^^.cc...#',
+    '#...^^.cc.^^.cc.^^.cc...#',
+    '#...^^.cc.^^.cc.^^.cc...#',
+    '#...^^.cc.^^.cc.^^.cc...#',
+    '#...^^.cc.^^.cc.^^.cc...#',
+    '#...^^.cc.^^.cc.^^.cc...#',
+    '#########################',
+  ];
+
+  /// 함정 방 쥐 자리(기본값: 적은 적게, 2마리).
+  static const List<({int x, int y})> trapRats = [(x: 9, y: 2), (x: 15, y: 6)];
+
+  /// 함정 방 보상 자리.
+  static ({int x, int y}) trapLootTile(int side) => (x: side < 0 ? 2 : 22, y: 2);
+
+  /// 보물 상자·올빼미·무기 받침대 자리(작은 방 가운데 위쪽).
+  static ({int x, int y}) smallRoomFeatureTile() => (x: 11 ~/ 2, y: 7 ~/ 2 - 1);
+
   static const List<String> bossTemplate = [
     '###################',
     '#.................#',
@@ -131,6 +160,8 @@ class RoomLayout {
       mirror = (variant ~/ n) % 2 == 1;
     } else if (room.type == RoomType.boss) {
       template = bossTemplate;
+    } else if (room.type == RoomType.trap) {
+      template = trapTemplate;
     }
 
     final tiles = List.generate(h, (y) => List.generate(w, (x) {
@@ -150,12 +181,32 @@ class RoomLayout {
               spawns.add(EnemySpawn(SpawnKind.rat, x, y));
             case 'b':
               spawns.add(EnemySpawn(SpawnKind.blob, x, y));
+            case '^':
+              tiles[y][x] = Tile.spike;
+            case 'c':
+              tiles[y][x] = Tile.crumble;
           }
         }
       }
     }
-    if (room.type == RoomType.weapon) {
-      tiles[h ~/ 2 - 1][w ~/ 2] = Tile.pedestal; // 무기 받침대
+    final feature = smallRoomFeatureTile();
+    switch (room.type) {
+      case RoomType.weapon:
+        tiles[feature.y][feature.x] = Tile.pedestal; // 무기 받침대
+      case RoomType.treasure:
+        tiles[feature.y][feature.x] = Tile.chest; // 보물 상자
+      case RoomType.owlShop:
+        tiles[feature.y][feature.x] = Tile.owl; // 올빼미 묘지기
+      case RoomType.trap:
+        for (final r in trapRats) {
+          spawns.add(EnemySpawn(SpawnKind.rat, r.x, r.y));
+        }
+        if (room.lootSide != 0 && room.trapLoot != null) {
+          final t = trapLootTile(room.lootSide);
+          tiles[t.y][t.x] = room.trapLoot == TrapLoot.oilSpring ? Tile.spring : Tile.chest;
+        }
+      default:
+        break;
     }
 
     final doorTiles = <Dir, ({int x, int y})>{};
