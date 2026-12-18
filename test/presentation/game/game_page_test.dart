@@ -8,12 +8,13 @@ import 'package:hello_world/domain/game/relic.dart';
 import 'package:hello_world/infrastructure/game/prefs_ash_vault.dart';
 import 'package:hello_world/presentation/app_routes.dart';
 import 'package:hello_world/presentation/game/game_page.dart';
+import 'package:hello_world/presentation/game/hud_panels.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/game/special_rooms_test.dart' as rooms;
 
 void main() {
-  testWidgets('게임 화면에 L자 버튼, 영혼·일시정지 버튼이 있어요', (tester) async {
+  testWidgets('게임 화면 양옆 판: 버튼·조이스틱, 불꽃 체력·기름·무기, 스텟·유물 칸이 있어요', (tester) async {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -22,7 +23,14 @@ void main() {
     for (final k in ['attack_button', 'flame_button', 'special_button', 'soul_button', 'pause_button', 'joystick_area']) {
       expect(find.byKey(Key(k)), findsOneWidget, reason: k);
     }
-    expect(find.text('회피'), findsOneWidget);
+    expect(find.text('구르기'), findsOneWidget);
+    for (final k in ['hud_souls', 'hud_oil', 'hud_weapon', 'hud_stats']) {
+      expect(find.byKey(Key(k)), findsOneWidget, reason: k);
+    }
+    expect(find.text('유물'), findsOneWidget);
+    // 양옆 판 사이에 게임 화면이 16:9로 들어가고, 버튼은 모두 오른쪽 판 안에 있어요.
+    final attack = tester.getCenter(find.byKey(const Key('attack_button')));
+    expect(attack.dx, greaterThan(800 - 800 * 0.12));
 
     await tester.tap(find.byKey(const Key('pause_button')));
     await tester.pump(const Duration(milliseconds: 50));
@@ -94,5 +102,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.textContaining(run.owlLine!), findsOneWidget);
     expect(OwlFigurine.weepingCandle.ownLines, contains(run.owlLine));
+  });
+
+  test('마지막 불꽃 한 칸에만 쉴드 고리가 보여요', () {
+    expect(SoulSlots.shieldIndex(1), 0);
+    expect(SoulSlots.shieldIndex(2), isNull);
+    expect(SoulSlots.shieldIndex(0), isNull);
+  });
+
+  test('화면 배치: 갤럭시 S21 가로(2400×1080 / 2.625)에서 게임 화면은 16:9, 판은 화면의 12% 이상', () {
+    final l = HudLayout(const Size(2400 / 2.625, 1080 / 2.625));
+    expect(l.game.width / l.game.height, closeTo(16 / 9, 0.01));
+    expect(l.panel, greaterThanOrEqualTo(l.screen.width * 0.12 - 0.01));
+    expect(l.right.contains(l.attackCenter), isTrue);
+    expect(l.left.contains(l.stickCenter), isTrue);
   });
 }

@@ -1,0 +1,339 @@
+// presentation 계층: 게임 화면 양옆 판(HUD)
+//
+// 시안님 스케치(12/18) 그대로 화면을 세 칸으로 나눠요.
+// - 왼쪽 판: 영혼 불꽃 체력 10칸(2줄), 기름 막대, 공포 점, 무기 칸, 그 아래 조이스틱
+// - 가운데: 320×180 게임 화면(방 하나 = 화면 하나)
+// - 오른쪽 판: 일시정지, 미니맵, 스텟·유물 목록 칸(재화는 안 보여요), 그 아래 버튼들
+// 마지막 남은 불꽃 한 칸에는 쉴드가 걸린 듯한 고리를 그려요(규칙은 그대로, 보이는 것만).
+// 버튼과 조이스틱 자리는 [HudLayout] 한 곳에서 정해서 touch_controls.dart도 같이 써요.
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../application/game/floor_run.dart';
+import '../../domain/game/floor_map.dart';
+import '../../infrastructure/game/wick_sprites.dart';
+import 'mini_map.dart';
+import 'palette.dart';
+
+/// 화면 크기에서 양옆 판, 게임 화면, 버튼 자리를 계산해요.
+class HudLayout {
+  final Size screen;
+  late final double panel; // 양옆 판 한 쪽 너비
+  late final Rect game; // 320×180 게임 화면 자리(16:9)
+  late final double big; // 공격 버튼 지름
+  late final double small; // 나머지 버튼 지름
+  late final double gap;
+  late final double stickRadius;
+
+  /// 판 하나는 적어도 화면 너비의 12%예요(제미나이 프레임 2안 기준).
+  static const double minPanelShare = 0.12;
+
+  HudLayout(this.screen) {
+    final w = screen.width, h = screen.height;
+    var p = math.max((w - h * 16 / 9) / 2, w * minPanelShare);
+    var gw = w - 2 * p;
+    var gh = gw * 9 / 16;
+    if (gh > h) {
+      gh = h;
+      gw = gh * 16 / 9;
+      p = (w - gw) / 2;
+    }
+    panel = p;
+    game = Rect.fromLTWH(p, (h - gh) / 2, gw, gh);
+    gap = math.max(4, p * 0.06);
+    big = math.min(p * 0.74, h * 0.19);
+    small = math.min((p - gap * 3) / 2, big * 0.68);
+    stickRadius = math.min(p * 0.42, h * 0.12);
+  }
+
+  Rect get left => Rect.fromLTWH(0, 0, panel, screen.height);
+  Rect get right => Rect.fromLTWH(screen.width - panel, 0, panel, screen.height);
+
+  // 오른쪽 판 버튼: 위에서부터 [특수키][랜턴 채우기], [불꽃], [공격(큰 버튼)]
+  Offset get attackCenter => Offset(right.center.dx, screen.height - gap * 2 - big / 2);
+  Offset get flameCenter => Offset(right.center.dx, attackCenter.dy - big / 2 - gap - small / 2);
+  Offset get specialCenter => Offset(right.center.dx - small / 2 - gap / 2, flameCenter.dy - small - gap);
+  Offset get soulCenter => Offset(right.center.dx + small / 2 + gap / 2, specialCenter.dy);
+  double get pauseSize => math.min(28, panel * 0.32);
+
+  /// 오른쪽 판에서 미니맵·스텟 칸이 쓸 수 있는 아래 끝.
+  double get rightInfoBottom => specialCenter.dy - small / 2 - gap * 1.5;
+
+  // 왼쪽 판 아래 조이스틱 받침
+  Offset get stickCenter => Offset(panel / 2, screen.height - gap * 2 - stickRadius);
+  double get leftInfoBottom => stickCenter.dy - stickRadius - gap * 1.5;
+}
+
+/// 판 바탕(돌 테두리 느낌의 어두운 남색).
+class HudPanelBackground extends StatelessWidget {
+  final HudLayout layout;
+  const HudPanelBackground({super.key, required this.layout});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _PanelBgPainter(layout));
+}
+
+class _PanelBgPainter extends CustomPainter {
+  final HudLayout l;
+  _PanelBgPainter(this.l);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bg = Paint()..color = const Color(0xFF0D0F1C);
+    final edge = Paint()
+      ..color = const Color(0xFF3A4058)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    for (final r in [l.left, l.right]) {
+      canvas.drawRect(r, bg);
+      canvas.drawRect(r.deflate(3), edge);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PanelBgPainter old) => old.l.screen != l.screen;
+}
+
+/// 왼쪽 판 위쪽: 영혼 불꽃, 기름, 공포, 무기.
+class LeftHudPanel extends StatelessWidget {
+  final FloorRun run;
+  final ValueListenable<int> frame;
+  final HudLayout layout;
+  const LeftHudPanel({super.key, required this.run, required this.frame, required this.layout});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = layout;
+    final width = l.panel - l.gap * 2;
+    final avail = l.leftInfoBottom - l.gap * 2;
+    final slot = math.min((width - l.gap) / 2, avail * 0.58 / (SoulSlots.slots / 2));
+    return Padding(
+      padding: EdgeInsets.all(l.gap),
+      child: ValueListenableBuilder<int>(
+        valueListenable: frame,
+        builder: (_, __, ___) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            key: const Key('hud_souls'),
+            height: slot * SoulSlots.slots / 2 + 2,
+            child: CustomPaint(painter: SoulSlots(current: run.souls.current, max: run.souls.max, slot: slot, t: run.elapsed)),
+          ),
+          SizedBox(height: l.gap),
+          SizedBox(
+            key: const Key('hud_oil'),
+            height: math.max(12, slot * 0.42),
+            child: CustomPaint(painter: _OilPainter(run.lantern.oil / run.lantern.maxOil, run.lantern.oil.ceil())),
+          ),
+          SizedBox(height: l.gap * 0.6),
+          SizedBox(
+            height: 6,
+            child: CustomPaint(painter: _FearPainter(run.lantern.fearStacks)),
+          ),
+          SizedBox(height: l.gap),
+          _WeaponSlot(name: run.player.weapon.koreanName, height: math.min(slot * 1.1, 44)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// 영혼 불꽃 10칸(2열 5줄). 켜진 불꽃 = 남은 영혼, 꺼진 심지 = 잃은 칸, 흐린 칸 = 아직 없는 칸.
+/// 마지막 남은 한 칸에는 쉴드 고리가 보여요.
+class SoulSlots extends CustomPainter {
+  static const int slots = 10;
+  final int current;
+  final int max;
+  final double slot;
+  final double t;
+  SoulSlots({required this.current, required this.max, required this.slot, required this.t});
+
+  /// 이번 판에서 쉴드 고리를 그릴 칸 번호(없으면 null). 시험에서도 써요.
+  static int? shieldIndex(int current) => current == 1 ? 0 : null;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sp = WickSprites.current;
+    for (var i = 0; i < slots; i++) {
+      final col = i % 2, row = i ~/ 2;
+      final rect = Rect.fromLTWH(col * (slot + 2), row * slot, slot, slot);
+      final lit = i < current;
+      final owned = i < max;
+      final shield = shieldIndex(current) == i;
+      final name = shield
+          ? 'flame_shield'
+          : lit
+              ? ((t * 4 + i).floor().isEven ? 'flame_lit' : 'flame_lit2')
+              : 'flame_empty';
+      final img = sp?[name];
+      final paint = Paint()..filterQuality = FilterQuality.none;
+      if (!owned) paint.color = const Color(0x33FFFFFF);
+      if (img != null) {
+        final grow = shield ? 1 + math.sin(t * 5) * 0.04 : 1.0;
+        final dst = Rect.fromCenter(center: rect.center, width: slot * grow, height: slot * grow);
+        canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), dst, paint);
+      } else {
+        final c = rect.center;
+        canvas.drawCircle(c, slot * 0.3, Paint()..color = lit ? WickColors.soul : WickColors.soulEmpty.withValues(alpha: owned ? 1 : 0.3));
+        if (shield) {
+          canvas.drawCircle(c, slot * 0.46, Paint()
+            ..color = WickColors.soul
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(SoulSlots old) => true;
+}
+
+class _OilPainter extends CustomPainter {
+  final double ratio;
+  final int value;
+  _OilPainter(this.ratio, this.value);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tube = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2));
+    canvas.drawRRect(tube, Paint()..color = const Color(0xFF2A1A10));
+    canvas.save();
+    canvas.clipRRect(tube);
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.width * ratio.clamp(0, 1), size.height), Paint()..color = WickColors.oil);
+    canvas.restore();
+    canvas.drawRRect(tube, Paint()
+      ..color = const Color(0xFF8A6A3A)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5);
+    final tp = TextPainter(
+      text: TextSpan(text: '기름 $value', style: TextStyle(fontFamily: 'Roboto', color: WickColors.text, fontSize: size.height * 0.62, height: 1)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset((size.width - tp.width) / 2, (size.height - tp.height) / 2));
+  }
+
+  @override
+  bool shouldRepaint(_OilPainter old) => old.ratio != ratio || old.value != value;
+}
+
+class _FearPainter extends CustomPainter {
+  final int stacks;
+  _FearPainter(this.stacks);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var i = 0; i < stacks; i++) {
+      canvas.drawCircle(Offset(4 + i * 9.0, size.height / 2), 3, Paint()..color = WickColors.danger);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FearPainter old) => old.stacks != stacks;
+}
+
+class _WeaponSlot extends StatelessWidget {
+  final String name;
+  final double height;
+  const _WeaponSlot({required this.name, required this.height});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('hud_weapon'),
+      height: height,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0xFF151A2C),
+        border: Border.all(color: const Color(0xFF6B7392), width: 1.5),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: FittedBox(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(name, style: const TextStyle(color: WickColors.text, fontSize: 12)),
+        ),
+      ),
+    );
+  }
+}
+
+/// 오른쪽 판 위쪽: 미니맵과 스텟·유물 목록 칸.
+class RightHudPanel extends StatelessWidget {
+  final FloorRun run;
+  final ValueListenable<int> frame;
+  final HudLayout layout;
+  const RightHudPanel({super.key, required this.run, required this.frame, required this.layout});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = layout;
+    final width = l.panel - l.gap * 2;
+    final cell = math.min(width / FloorMap.gridSize, (l.rightInfoBottom * 0.3) / FloorMap.gridSize);
+    final font = (width * 0.11).clamp(7.0, 11.0);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(l.gap, l.gap + l.pauseSize + l.gap * 0.5, l.gap, 0),
+      child: ValueListenableBuilder<int>(
+        valueListenable: frame,
+        builder: (_, __, ___) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Center(child: MiniMap(run: run, cell: cell)),
+          SizedBox(height: l.gap),
+          SizedBox(
+            height: math.max(0, l.rightInfoBottom - (l.gap * 2.5 + l.pauseSize + cell * FloorMap.gridSize)),
+            child: Container(
+              key: const Key('hud_stats'),
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFF151A2C),
+                border: Border.all(color: const Color(0xFF6B7392), width: 1.5),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.topLeft,
+                  maxHeight: double.infinity,
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  _stat('공격', run.attackDamage.toStringAsFixed(1), font),
+                  _stat('빛', '${_trim(run.lantern.visionTiles)}칸', font),
+                  SizedBox(height: font * 0.4),
+                  Text('유물', style: TextStyle(color: WickColors.mapTreasure, fontSize: font, height: 1.2)),
+                  if (run.relics.isEmpty)
+                    Text('없음', style: TextStyle(color: const Color(0xFF8A90A8), fontSize: font * 0.9, height: 1.2)),
+                  for (final r in run.relics)
+                    Text('· ${r.koreanName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: WickColors.text, fontSize: font * 0.9, height: 1.2)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  static String _trim(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+
+  static Widget _stat(String k, String v, double font) => Row(children: [
+        Text(k, style: TextStyle(color: const Color(0xFF8A90A8), fontSize: font, height: 1.25)),
+        const Spacer(),
+        Text(v, style: TextStyle(color: WickColors.text, fontSize: font, height: 1.25)),
+      ]);
+}
+
+/// 그림 하나를 위젯으로(테스트처럼 그림을 못 읽었으면 아무것도 안 그려요).
+class SpriteBox extends StatelessWidget {
+  final String name;
+  final double size;
+  const SpriteBox(this.name, {super.key, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    final ui.Image? img = WickSprites.current?[name];
+    if (img == null) return SizedBox(width: size, height: size);
+    return RawImage(image: img, width: size, height: size, filterQuality: FilterQuality.none);
+  }
+}
