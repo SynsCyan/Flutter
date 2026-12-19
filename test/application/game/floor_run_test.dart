@@ -133,7 +133,7 @@ void main() {
     run.enemies.add(blob);
     final oil = run.lantern.oil;
     run.update(1 / 60, GameInput()..pressFlame());
-    expect(run.lantern.oil, closeTo(oil - 1 - 0.5 / 60, 0.01));
+    expect(run.lantern.oil, closeTo(oil - 1 - Tuning.oilDrainPerSecond / 60, 0.01));
     for (var i = 0; i < 30; i++) {
       run.update(1 / 60, GameInput());
     }
@@ -148,7 +148,7 @@ void main() {
       run.update(1 / 60, input);
     }
     expect(run.souls.current, 4);
-    expect(run.lantern.oil, greaterThan(69));
+    expect(run.lantern.oil, greaterThan(68), reason: '40 + 30에서 1초 동안 닳은 기름(1)을 빼요');
   });
 
   test('기름 0이면 15초 뒤 공포로 영혼 1칸을 잃어요', () {

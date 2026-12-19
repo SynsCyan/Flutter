@@ -272,7 +272,7 @@ class FloorRun implements EnemyWorld {
     _updateTraps(dt);
     if (phase != RunPhase.playing) return;
     _updateAttack(dt, input);
-    _updateFlame(input);
+    _updateFlame(dt, input);
 
     for (final e in List.of(enemies)) {
       e.update(dt, this);
@@ -772,12 +772,21 @@ class FloorRun implements EnemyWorld {
     }
   }
 
-  void _updateFlame(GameInput input) {
+  /// 불꽃 던지기를 다시 쓰기까지 남은 시간(초). 난사를 막아요(12/19).
+  double flameCooldown = 0;
+
+  /// 0이면 바로 쓸 수 있고, 1이면 막 던진 참이에요(랜턴 버튼을 흐리게 그릴 때 써요).
+  double get flameCooldownFraction => (flameCooldown / Tuning.flameCooldownSeconds).clamp(0.0, 1.0);
+
+  void _updateFlame(double dt, GameInput input) {
+    if (flameCooldown > 0) flameCooldown -= dt;
     if (!input.takeFlame()) return;
     if (!flameAvailable) return; // 양손 무기: 버튼이 회색으로 꺼져 있어요
+    if (flameCooldown > 0) return; // 아직 다시 던질 수 없어요
     if (!lantern.spendForFlame()) return;
     _aim();
     _shoot(Tuning.flameRangeTiles, Tuning.flameDamage);
+    flameCooldown = Tuning.flameCooldownSeconds;
   }
 
   void _shoot(double rangeTiles, double damage) {

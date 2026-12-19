@@ -15,7 +15,7 @@ class Tuning {
 
   // ── 등불 ──
   static const double oilMax = 100;
-  static const double oilDrainPerSecond = 0.5;
+  static const double oilDrainPerSecond = 1.0; // 셋째 테스트 후기(12/19): 0.5 → 1.0, 2배 빠르게
   static const double fearStackInterval = 3; // 기름 0일 때 3초마다 공포 1스택
   static const int fearStacksForDamage = 5; // 5스택이면 영혼 1칸 피해
   static const double soulToOil = 30; // 영혼 1칸 넣으면 기름 +30
@@ -26,6 +26,7 @@ class Tuning {
   static const double flameDamage = 1;
   static const double flameRangeTiles = 4; // 여우 스태프보다 짧게
   static const double flameSpeedTilesPerSecond = 10;
+  static const double flameCooldownSeconds = 1.0; // 셋째 테스트 후기(12/19): 난사 못하게 1초에 한 번(기본값)
 
   // ── 맞았을 때 ──
   static const double invulnerableSeconds = 1.5; // 첫 테스트 후기(12/19): 1초 → 1.5초

@@ -159,6 +159,7 @@ class _TouchControlsState extends State<TouchControls> {
                 size: l.small,
                 progress: widget.run.soulHoldProgress,
                 flameReady: widget.run.flameAvailable,
+                cooldown: widget.run.flameCooldownFraction,
                 input: input,
               ),
             ),
@@ -235,12 +236,14 @@ class _LanternButton extends StatefulWidget {
   final double size;
   final double progress;
   final bool flameReady;
+  final double cooldown; // 불꽃을 다시 던지기까지(1 → 0)
   final GameInput input;
   const _LanternButton({
     super.key,
     required this.size,
     required this.progress,
     required this.flameReady,
+    this.cooldown = 0,
     required this.input,
   });
 
@@ -281,7 +284,12 @@ class _LanternButtonState extends State<_LanternButton> {
       onPointerUp: (_) => _up(cancelled: false),
       onPointerCancel: (_) => _up(cancelled: true),
       child: Stack(alignment: Alignment.center, children: [
-        _ButtonFace(size: widget.size, label: '랜턴', icon: Icons.local_fire_department, enabled: true, color: WickColors.oil),
+        // 불꽃을 막 던졌으면 다시 쓸 수 있을 때까지 흐리게 보여요.
+        Opacity(
+          opacity: widget.cooldown > 0 ? 0.45 : 1,
+          child: _ButtonFace(
+              size: widget.size, label: '랜턴', icon: Icons.local_fire_department, enabled: true, color: WickColors.oil),
+        ),
         if (widget.progress > 0)
           SizedBox(
             width: widget.size,

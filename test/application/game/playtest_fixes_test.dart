@@ -196,4 +196,19 @@ void main() {
     expect(run.souls.current, 4);
     expect(run.player.isPickingUp, isFalse);
   });
+
+  test('불꽃 던지기는 1초에 한 번만(난사 막기, 12/19 셋째 후기)', () {
+    final run = FloorRun.start(seed: 7);
+    final oil = run.lantern.oil;
+    run.update(1 / 60, GameInput()..pressFlame());
+    expect(run.projectiles.length, 1);
+    for (var i = 0; i < 10; i++) {
+      run.update(1 / 60, GameInput()..pressFlame());
+    }
+    expect(run.projectiles.length, lessThanOrEqualTo(1), reason: '1초 안에 다시 눌러도 안 나가요');
+    expect(run.lantern.oil, greaterThan(oil - 1.5), reason: '기름도 한 번만 써요');
+    idle(run, Tuning.flameCooldownSeconds);
+    run.update(1 / 60, GameInput()..pressFlame());
+    expect(run.flameCooldown, greaterThan(0), reason: '1초 뒤엔 다시 던져요');
+  });
 }

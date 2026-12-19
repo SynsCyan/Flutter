@@ -8,10 +8,10 @@ import 'package:hello_world/domain/game/weapon.dart';
 
 void main() {
   group('등불', () {
-    test('1초에 기름 0.5씩 줄어요', () {
+    test('1초에 기름 1씩 줄어요(12/19 후기로 0.5 → 1, 2배 빠르게)', () {
       final l = Lantern();
       l.tick(10);
-      expect(l.oil, closeTo(95, 0.001));
+      expect(l.oil, closeTo(90, 0.001));
     });
 
     test('기름에 따라 시야가 좁아져요', () {
