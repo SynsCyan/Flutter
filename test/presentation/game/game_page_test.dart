@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hello_world/application/game/floor_run.dart';
 import 'package:hello_world/application/game/game_input.dart';
+import 'package:hello_world/domain/game/altar.dart';
 import 'package:hello_world/domain/game/floor_map.dart';
 import 'package:hello_world/domain/game/geometry.dart';
 import 'package:hello_world/domain/game/owl_figurine.dart';
@@ -142,6 +143,19 @@ void main() {
     await g.up();
     expect(input.takeFlame(), isFalse);
     expect(input.soulHeld, isFalse);
+  });
+
+  testWidgets('고른 보스 특성은 오른쪽 칸에 "2층부터 적용"으로 보여요(12/19)', (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final run = FloorRun.start(seed: 7);
+    run.traits.add(Trait.lastFlame);
+    await tester.pumpWidget(MaterialApp(home: GamePage(initialRun: run, vault: MemoryAshVault())));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('hud_traits')), findsOneWidget);
+    expect(find.text('· ${Trait.lastFlame.koreanName}'), findsOneWidget);
+    expect(find.text('2층부터 적용'), findsOneWidget);
   });
 }
 

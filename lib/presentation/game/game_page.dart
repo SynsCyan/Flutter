@@ -148,7 +148,8 @@ class _GamePageState extends State<GamePage> {
         if (phase == RunPhase.cleared)
           _Panel(
             title: '1층 클리어!',
-            message: '테스트 버전은 여기까지예요. 바친 재 ${_run.altar?.ashOffered ?? 0}개는 저장됐어요.',
+            message: '테스트 버전은 여기까지예요. 바친 재 ${_run.altar?.ashOffered ?? 0}개는 저장됐어요.'
+                '${_run.traits.isEmpty ? '' : '\n고른 특성: ${_run.traits.map((t) => '${t.koreanName}(${t.description})').join(', ')} · 2층부터 적용돼요.'}',
             children: [
               FilledButton(key: const Key('clear_home_button'), onPressed: () => AppRoutes.goHome(context), child: const Text('홈으로')),
               const SizedBox(height: 8),
@@ -174,7 +175,7 @@ class _Panel extends StatelessWidget {
         color: const Color(0xB0000000),
         child: Center(
           child: Container(
-            width: 340,
+            width: 440, // 상점 칸이 늘어서 넓혔어요(12/19). 줄이 덜 바뀌어 창이 낮아져요.
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: const Color(0xFF151A2C),
@@ -399,7 +400,7 @@ class _AltarPanel extends StatelessWidget {
                   )),
                 ]),
                 const SizedBox(height: 10),
-                const Text('특성 고르기 (고르면 계단이 열려요)', style: label),
+                const Text('특성 고르기 (고르면 계단이 열려요 · 효과는 2층부터)', style: label),
                 const SizedBox(height: 4),
                 Row(children: [
                   for (final t in a.offeredTraits) ...[
