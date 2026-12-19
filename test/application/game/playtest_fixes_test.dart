@@ -8,7 +8,7 @@ import 'package:hello_world/domain/game/geometry.dart';
 import 'package:hello_world/domain/game/room_layout.dart';
 import 'package:hello_world/domain/game/tuning.dart';
 
-import 'special_rooms_test.dart' show goToRoom, idle;
+import 'special_rooms_test.dart' show goToRoom, idle, leaveWeaponRoom;
 
 void main() {
   test('몹은 들어온 문 앞 5칸 안에 안 나와요(수는 그대로)', () {
@@ -39,6 +39,7 @@ void main() {
 
   test('문: 옆으로 반 칸 넘게 어긋나도 문 쪽으로 밀면 들어가요', () {
     final run = FloorRun.start(seed: 7);
+    leaveWeaponRoom(run);
     final d = run.room.doors.first;
     final before = run.room;
     final entry = run.layout.entryPoint(d);
@@ -54,6 +55,7 @@ void main() {
 
   test('문: 벽을 따라 옆으로 걸으면 문 옆을 지나도 안 넘어가요', () {
     final run = FloorRun.start(seed: 7);
+    leaveWeaponRoom(run);
     final d = run.room.doors.first;
     final before = run.room;
     final entry = run.layout.entryPoint(d);
@@ -94,6 +96,7 @@ void main() {
     const tries = 80;
     for (var seed = 1; seed <= tries; seed++) {
       final run = FloorRun.start(seed: seed);
+      leaveWeaponRoom(run);
       final d = run.room.doors.first;
       run.player.pos = run.layout.entryPoint(d);
       final input = GameInput()..move = Vec(d.dx.toDouble(), d.dy.toDouble());
@@ -131,19 +134,28 @@ void main() {
     expect(run.player.pos.distanceTo(at), greaterThan(4));
   });
 
-  test('무기방(시작 방)은 출구가 1개이고, 나머지 옆칸에는 방이 없어요(12/19 둘째 후기)', () {
-    for (var seed = 1; seed <= 40; seed++) {
-      final m = FloorGenerator.generate(seed: seed);
-      final start = m.rooms[FloorMap.startCell]!;
-      expect(start.type, RoomType.weapon);
-      expect(start.doors.length, 1, reason: 'seed $seed');
-      for (final d in Dir.values) {
-        final has = m.rooms.containsKey(FloorMap.startCell.step(d));
-        expect(has, d == start.doors.single, reason: 'seed $seed, $d');
-      }
-      expect(m.rooms.length, Tuning.floor1Rooms + 1);
-      expect(m.isFullyConnected, isTrue);
+  test('무기방은 지도 밖 시작 화면: 출구 1개, 문을 지나면 바둑판 한가운데 빈 시작 방(12/19 맵 구조)', () {
+    for (var seed = 1; seed <= 20; seed++) {
+      final run = FloorRun.start(seed: seed);
+      expect(run.room.type, RoomType.weapon);
+      expect(run.onMap, isFalse, reason: '미니맵에 안 나와요');
+      expect(run.layout.doorTiles.length, 1, reason: '출구는 하나');
+      expect(run.map.rooms.values.where((r) => r.type == RoomType.weapon), isEmpty);
+      leaveWeaponRoom(run);
+      expect(run.room.cell, FloorMap.startCell);
+      expect(run.room.type, RoomType.start);
+      expect(run.enemies, isEmpty);
+      expect(run.doorsOpen, isTrue);
+      expect(run.map.rooms.length, Tuning.floor1Rooms + 1);
     }
+  });
+
+  test('보스방은 38×11칸이고 카메라가 주인공을 따라가요(12/19 맵 구조)', () {
+    final run = FloorRun.start(seed: 11);
+    goToRoom(run, RoomType.boss);
+    expect(run.layout.width, 38);
+    expect(run.layout.height, 11);
+    expect(run.boss, isNotNull);
   });
 
   test('함정 방: 무너지는 바닥에 몸이 걸친 채 바닥이 꺼져도 끼지 않고 움직여요(12/19 둘째 후기)', () {

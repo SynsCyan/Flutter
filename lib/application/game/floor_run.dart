@@ -110,6 +110,13 @@ class FloorRun implements EnemyWorld {
   final Set<Trait> traits = {};
 
   Weapon? pedestalWeapon;
+
+  /// 1층 무기방: 지도 밖 시작 화면이에요(맵 구조 결정 12/19). 미니맵에 안 나오고,
+  /// 출구(위쪽 문) 하나로 바둑판 한가운데의 빈 시작 방에 들어가요.
+  final RoomNode weaponRoom = RoomNode(const Cell(-1, -1), RoomType.weapon)..doors.add(Dir.up);
+
+  /// 지금 방이 바둑판(미니맵) 안의 방인지.
+  bool get onMap => room != weaponRoom;
   Altar? altar;
   Vec? altarPos;
   int ashCarried = 0;
@@ -159,7 +166,7 @@ class FloorRun implements EnemyWorld {
     final run = FloorRun._(character, map, Random(seed), onAshOffered);
     run.pedestalWeapon = character.weaponRoomOffer;
     run.player = Player(Vec.zero, character.startWeapon);
-    run._enterRoom(map.start, null);
+    run._enterRoom(run.weaponRoom, null);
     return run;
   }
 
@@ -320,6 +327,10 @@ class FloorRun implements EnemyWorld {
     if (doorsOpen) {
       for (final entry in layout.doorTiles.entries) {
         if (!_touchesDoor(p.pos, entry.key, entry.value, input.move)) continue;
+        if (room == weaponRoom) {
+          _enterRoom(map.start, null); // 무기방 문 → 빈 시작 방 한가운데에서 시작
+          return;
+        }
         final next = map.neighbor(room, entry.key);
         if (next != null) {
           _enterRoom(next, entry.key.opposite);
