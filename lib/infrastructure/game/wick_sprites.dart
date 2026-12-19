@@ -29,6 +29,7 @@ class WickSprites {
     'flame_lit', 'flame_lit2', 'flame_shield', 'flame_empty',
     // 리트리버
     'hero_down_0', 'hero_down_1', 'hero_up_0', 'hero_up_1', 'hero_left_0', 'hero_right_0',
+    'hero_left_1', 'hero_right_1', 'hero_pickup', // 옆걸음 둘째 칸·아이템 드는 포즈(12/19, tool/art/extra_frames.py)
     'hero_dash_left', 'hero_dash_right', 'hero_hurt',
     'hero_attack_down', 'hero_attack_up', 'hero_attack_left', 'hero_attack_right',
     // 적

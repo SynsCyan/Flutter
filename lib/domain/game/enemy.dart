@@ -12,9 +12,14 @@ import 'geometry.dart';
 import 'tuning.dart';
 
 enum EnemyKind {
-  sootRat('그을음 쥐', hp: 1, radius: 5, tilesPerSecond: 2.4),
-  waxBlob('촛농 덩어리', hp: 3, radius: 6, tilesPerSecond: 1.0),
-  sootRatKing('그을음 쥐 왕', hp: 12, radius: 12, tilesPerSecond: 1.3);
+  // 첫 테스트 후기(12/19): 몹 이동속도를 낮췄어요(쥐 2.4→1.8, 촛농 1.0→0.8, 쥐 왕 1.3→1.05).
+  sootRat('그을음 쥐', hp: 1, radius: 5, tilesPerSecond: 1.8),
+  waxBlob('촛농 덩어리', hp: 3, radius: 6, tilesPerSecond: 0.8),
+  sootRatKing('그을음 쥐 왕', hp: 12, radius: 12, tilesPerSecond: 1.05);
+
+  /// 돌진 속도(칸/초). 쥐 7→5.5, 쥐 왕 8→6.5.
+  static const double ratDashTiles = 5.5;
+  static const double kingChargeTiles = 6.5;
 
   final String koreanName;
   final double hp;
@@ -111,7 +116,7 @@ class Enemy {
           _enter(EnemyState.dash);
         }
       case EnemyState.dash:
-        final blocked = world.moveEnemy(this, dashDir * (7 * tileSize * dt));
+        final blocked = world.moveEnemy(this, dashDir * (EnemyKind.ratDashTiles * tileSize * dt));
         if (blocked || stateTimer >= 0.35) {
           dashCooldown = 1.4 + world.rng.nextDouble() * 0.6;
           _enter(EnemyState.chase);
@@ -149,7 +154,7 @@ class Enemy {
           _enter(EnemyState.charge);
         }
       case EnemyState.charge:
-        final blocked = world.moveEnemy(this, dashDir * (8 * tileSize * dt));
+        final blocked = world.moveEnemy(this, dashDir * (EnemyKind.kingChargeTiles * tileSize * dt));
         if (blocked || stateTimer >= 1.0) _enter(EnemyState.recover);
       case EnemyState.recover:
         if (stateTimer >= 1.0) _enter(EnemyState.chase);

@@ -43,11 +43,13 @@ void main() {
   });
 
   group('영혼', () {
-    test('맞으면 1칸 줄고 1초 동안 무적', () {
+    test('맞으면 1칸 줄고 1.5초 동안 무적(12/19 후기로 1초 → 1.5초)', () {
       final s = Souls(5);
       expect(s.takeHit(), isTrue);
       expect(s.takeHit(), isFalse);
-      s.tick(1.01);
+      s.tick(1.2);
+      expect(s.takeHit(), isFalse, reason: '1.2초는 아직 무적');
+      s.tick(0.31);
       expect(s.takeHit(), isTrue);
       expect(s.current, 3);
     });

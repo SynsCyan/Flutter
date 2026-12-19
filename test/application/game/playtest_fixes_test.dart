@@ -1,0 +1,131 @@
+// 첫 테스트 후기(12/19) 고친 것들: 몹 자리, 문 인식, 떨어진 뒤 자리, 방 정리 보상, 아이템 드는 포즈
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hello_world/application/game/floor_run.dart';
+import 'package:hello_world/application/game/game_input.dart';
+import 'package:hello_world/domain/game/enemy.dart';
+import 'package:hello_world/domain/game/floor_map.dart';
+import 'package:hello_world/domain/game/geometry.dart';
+import 'package:hello_world/domain/game/room_layout.dart';
+import 'package:hello_world/domain/game/tuning.dart';
+
+import 'special_rooms_test.dart' show goToRoom, idle;
+
+void main() {
+  test('몹은 들어온 문 앞 5칸 안에 안 나와요(수는 그대로)', () {
+    for (var v = 0; v < 8; v++) {
+      final node = RoomNode(const Cell(0, 0), RoomType.graveyard)..doors.addAll(Dir.values);
+      final layout = RoomLayout.build(node, variant: v);
+      for (final d in Dir.values) {
+        final entry = layout.entryPoint(d);
+        final moved = layout.spawnsAwayFrom(entry);
+        expect(moved.length, layout.spawns.length);
+        for (final s in moved) {
+          expect(RoomLayout.centerOf(s.x, s.y).distanceTo(entry), greaterThanOrEqualTo(Tuning.spawnSafeTiles * tileSize),
+              reason: '틀 $v, $d 문');
+          expect(layout.tileAt(s.x, s.y), Tile.floor);
+        }
+        expect(moved.map((s) => s.y * 100 + s.x).toSet().length, moved.length, reason: '두 마리가 같은 칸에 겹치지 않아요');
+      }
+    }
+  });
+
+  test('몹 이동속도를 낮췄어요', () {
+    expect(EnemyKind.sootRat.tilesPerSecond, lessThan(2.4));
+    expect(EnemyKind.waxBlob.tilesPerSecond, lessThan(1.0));
+    expect(EnemyKind.sootRatKing.tilesPerSecond, lessThan(1.3));
+  });
+
+  test('문: 옆으로 반 칸 넘게 어긋나도 문 쪽으로 밀면 들어가요', () {
+    final run = FloorRun.start(seed: 7);
+    final d = run.room.doors.first;
+    final before = run.room;
+    final entry = run.layout.entryPoint(d);
+    // 문 줄에서 옆으로 0.7칸 어긋난 자리
+    final side = d.dx != 0 ? const Vec(0, 0.7 * tileSize) : const Vec(0.7 * tileSize, 0);
+    run.player.pos = entry + side;
+    final input = GameInput()..move = Vec(d.dx.toDouble(), d.dy.toDouble());
+    for (var i = 0; i < 60 && run.room == before; i++) {
+      run.update(1 / 60, input);
+    }
+    expect(run.room, isNot(before));
+  });
+
+  test('문: 벽을 따라 옆으로 걸으면 문 옆을 지나도 안 넘어가요', () {
+    final run = FloorRun.start(seed: 7);
+    final d = run.room.doors.first;
+    final before = run.room;
+    final entry = run.layout.entryPoint(d);
+    run.player.pos = entry + (d.dx != 0 ? const Vec(0, -2 * tileSize) : const Vec(-2 * tileSize, 0));
+    final input = GameInput()..move = d.dx != 0 ? const Vec(0, 1) : const Vec(1, 0);
+    for (var i = 0; i < 40; i++) {
+      run.update(1 / 60, input);
+    }
+    expect(run.room, before);
+  });
+
+  test('함정 방: 무너진 바닥에 걸친 자리는 안전한 자리로 안 치고, 떨어진 뒤 바로 움직일 수 있어요', () {
+    final run = FloorRun.start(seed: 3);
+    goToRoom(run, RoomType.trap);
+    run.enemies.clear();
+    idle(run, 1.6);
+    run.player.pos = RoomLayout.centerOf(6, 3);
+    run.update(1 / 60, GameInput());
+    // 무너지는 바닥(7,3)에 몸이 걸친 자리
+    run.player.pos = RoomLayout.centerOf(6, 3) + const Vec(10, 0);
+    run.update(1 / 60, GameInput());
+    run.player.pos = RoomLayout.centerOf(7, 3);
+    idle(run, 0.8);
+    expect(run.isPit(7, 3), isTrue);
+    final back = run.player.pos;
+    expect(back.distanceTo(RoomLayout.centerOf(6, 3)), lessThan(1), reason: '걸친 자리가 아니라 몸 전체가 바닥 위였던 자리로');
+    idle(run, Tuning.invulnerableSeconds);
+    final start = run.player.pos;
+    final input = GameInput()..move = const Vec(0, 1);
+    for (var i = 0; i < 20; i++) {
+      run.update(1 / 60, input);
+    }
+    expect(run.player.pos.distanceTo(start), greaterThan(4), reason: '구멍이 메워지기 전에도 움직여요');
+  });
+
+  test('방 정리 보상: 적이 있던 방을 다 깨면 가끔(25%) 영혼 1칸이 떨어져요', () {
+    var souls = 0;
+    const tries = 80;
+    for (var seed = 1; seed <= tries; seed++) {
+      final run = FloorRun.start(seed: seed);
+      final d = run.room.doors.first;
+      run.player.pos = run.layout.entryPoint(d);
+      final input = GameInput()..move = Vec(d.dx.toDouble(), d.dy.toDouble());
+      final before = run.room;
+      for (var i = 0; i < 60 && run.room == before; i++) {
+        run.update(1 / 60, input);
+      }
+      if (run.enemies.isEmpty || run.room.type == RoomType.boss) continue;
+      for (final e in run.enemies) {
+        e.hp = 0;
+      }
+      run.update(1 / 60, GameInput());
+      if (run.drops.any((x) => x.kind == DropKind.soulShard)) souls++;
+    }
+    expect(souls, inInclusiveRange(8, 35));
+  });
+
+  test('아이템 얻는 포즈: 보물 상자를 열면 잠깐 머리 위로 들고 멈춰요', () {
+    final run = FloorRun.start(seed: 5);
+    goToRoom(run, RoomType.treasure);
+    run.player.pos = run.chestPos! + const Vec(0, 14);
+    run.update(1 / 60, GameInput()..pressSpecial());
+    expect(run.player.isPickingUp, isTrue);
+    expect(run.player.pickupShow, isNotNull);
+    final at = run.player.pos;
+    final input = GameInput()..move = const Vec(0, 1);
+    for (var i = 0; i < 20; i++) {
+      run.update(1 / 60, input);
+    }
+    expect(run.player.pos, at, reason: '드는 동안은 멈춰요');
+    for (var i = 0; i < 60; i++) {
+      run.update(1 / 60, input);
+    }
+    expect(run.player.isPickingUp, isFalse);
+    expect(run.player.pos.distanceTo(at), greaterThan(4));
+  });
+}
