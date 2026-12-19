@@ -13,13 +13,20 @@ import 'package:hello_world/domain/game/weapon.dart';
 void walkThroughDoor(FloorRun run, Dir d) {
   final before = run.room;
   final input = GameInput()..move = Vec(d.dx.toDouble(), d.dy.toDouble());
+  var last = run.player.pos;
+  var stuck = 0;
+  var sidestep = 0;
   for (var i = 0; i < 600 && run.room == before; i++) {
-    // 문 가운데 줄로 맞춰 가요.
+    // 문 가운데 줄로 맞춰 가요. 받침대 같은 물건에 막히면 잠깐 옆으로 비켜 가요.
     final door = run.layout.doorTiles[d]!;
     final target = RoomLayout.centerOf(door.x, door.y);
-    final to = (target - run.player.pos);
-    input.move = to.normalized;
+    final to = (target - run.player.pos).normalized;
+    input.move = sidestep > 0 ? (to + to.perpendicular * 1.5).normalized : to;
+    if (sidestep > 0) sidestep--;
     run.update(1 / 60, input);
+    stuck = run.player.pos.distanceTo(last) < 0.2 && !run.player.isPickingUp ? stuck + 1 : 0;
+    last = run.player.pos;
+    if (stuck > 8) sidestep = 25;
   }
   expect(run.room, isNot(before), reason: '$d 문으로 못 나갔어요');
 }
@@ -126,7 +133,7 @@ void main() {
     run.enemies.add(blob);
     final oil = run.lantern.oil;
     run.update(1 / 60, GameInput()..pressFlame());
-    expect(run.lantern.oil, closeTo(oil - 1 - 0.5 / 60, 0.01));
+    expect(run.lantern.oil, closeTo(oil - 1 - Tuning.oilDrainPerSecond / 60, 0.01));
     for (var i = 0; i < 30; i++) {
       run.update(1 / 60, GameInput());
     }
@@ -141,7 +148,7 @@ void main() {
       run.update(1 / 60, input);
     }
     expect(run.souls.current, 4);
-    expect(run.lantern.oil, greaterThan(69));
+    expect(run.lantern.oil, greaterThan(68), reason: '40 + 30에서 1초 동안 닳은 기름(1)을 빼요');
   });
 
   test('기름 0이면 15초 뒤 공포로 영혼 1칸을 잃어요', () {

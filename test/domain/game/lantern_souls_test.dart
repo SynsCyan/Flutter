@@ -8,10 +8,10 @@ import 'package:hello_world/domain/game/weapon.dart';
 
 void main() {
   group('등불', () {
-    test('1초에 기름 0.5씩 줄어요', () {
+    test('1초에 기름 1씩 줄어요(12/19 후기로 0.5 → 1, 2배 빠르게)', () {
       final l = Lantern();
       l.tick(10);
-      expect(l.oil, closeTo(95, 0.001));
+      expect(l.oil, closeTo(90, 0.001));
     });
 
     test('기름에 따라 시야가 좁아져요', () {
@@ -43,11 +43,13 @@ void main() {
   });
 
   group('영혼', () {
-    test('맞으면 1칸 줄고 1초 동안 무적', () {
+    test('맞으면 1칸 줄고 1.5초 동안 무적(12/19 후기로 1초 → 1.5초)', () {
       final s = Souls(5);
       expect(s.takeHit(), isTrue);
       expect(s.takeHit(), isFalse);
-      s.tick(1.01);
+      s.tick(1.2);
+      expect(s.takeHit(), isFalse, reason: '1.2초는 아직 무적');
+      s.tick(0.31);
       expect(s.takeHit(), isTrue);
       expect(s.current, 3);
     });

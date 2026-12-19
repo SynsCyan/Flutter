@@ -305,6 +305,19 @@ class RightHudPanel extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: WickColors.text, fontSize: font * 0.9, height: 1.2)),
+                  // 보스 특성(12/19 시안님 결정): 데모는 1층에서 끝나서 효과는 2층부터예요. 고른 것만 보여 줘요.
+                  if (run.traits.isNotEmpty) ...[
+                    SizedBox(height: font * 0.4),
+                    Text('특성', key: const Key('hud_traits'),
+                        style: TextStyle(color: WickColors.lanternGlow, fontSize: font, height: 1.2)),
+                    for (final t in run.traits)
+                      Text('· ${t.koreanName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: WickColors.text, fontSize: font * 0.9, height: 1.2)),
+                    Text('2층부터 적용',
+                        style: TextStyle(color: const Color(0xFF8A90A8), fontSize: font * 0.8, height: 1.2)),
+                  ],
                   ]),
                 ),
               ),

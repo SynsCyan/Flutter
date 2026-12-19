@@ -12,6 +12,7 @@ import '../../application/game/game_input.dart';
 import '../../domain/game/altar.dart';
 import '../../domain/game/owl_figurine.dart';
 import '../../domain/game/relic.dart';
+import '../../domain/game/tuning.dart';
 import '../../domain/game/special_rooms.dart';
 import '../../infrastructure/game/prefs_ash_vault.dart';
 import '../app_routes.dart';
@@ -147,7 +148,8 @@ class _GamePageState extends State<GamePage> {
         if (phase == RunPhase.cleared)
           _Panel(
             title: '1층 클리어!',
-            message: '테스트 버전은 여기까지예요. 바친 재 ${_run.altar?.ashOffered ?? 0}개는 저장됐어요.',
+            message: '테스트 버전은 여기까지예요. 바친 재 ${_run.altar?.ashOffered ?? 0}개는 저장됐어요.'
+                '${_run.traits.isEmpty ? '' : '\n고른 특성: ${_run.traits.map((t) => '${t.koreanName}(${t.description})').join(', ')} · 2층부터 적용돼요.'}',
             children: [
               FilledButton(key: const Key('clear_home_button'), onPressed: () => AppRoutes.goHome(context), child: const Text('홈으로')),
               const SizedBox(height: 8),
@@ -173,7 +175,7 @@ class _Panel extends StatelessWidget {
         color: const Color(0xB0000000),
         child: Center(
           child: Container(
-            width: 340,
+            width: 440, // 상점 칸이 늘어서 넓혔어요(12/19). 줄이 덜 바뀌어 창이 낮아져요.
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: const Color(0xFF151A2C),
@@ -223,6 +225,10 @@ class _ShopPanel extends StatelessWidget {
           _shopButton(item),
           const SizedBox(height: 8),
         ],
+        if (run.shopRelic != null) ...[
+          _relicBuyButton(run.shopRelic!),
+          const SizedBox(height: 8),
+        ],
         if (run.relics.isNotEmpty) ...[
           const SizedBox(height: 4),
           const Text('수집가 올빼미가 유물을 사들여요. 팔면 그 효과는 사라져요.',
@@ -259,6 +265,36 @@ class _ShopPanel extends StatelessWidget {
         const SizedBox(height: 3),
         Text(figurine.koreanName, style: const TextStyle(color: Color(0xFF9A93A8), fontSize: 10)),
       ]),
+    );
+  }
+
+  /// 상점이 파는 유물 하나(12/19). 팔렸거나 재가 모자라면 흐리게 보여요.
+  Widget _relicBuyButton(Relic relic) {
+    final on = run.canBuyShopRelic;
+    final label = run.shopRelicSold
+        ? '${relic.koreanName} · 팔렸어요'
+        : '유물: ${relic.koreanName} (${relic.description})  ·  재 ${Tuning.shopRelicPrice}';
+    return GestureDetector(
+      key: const Key('buy_relic'),
+      onTap: on
+          ? () {
+              run.buyShopRelic();
+              onChanged();
+            }
+          : null,
+      child: Opacity(
+        opacity: on ? 1 : 0.45,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF232A48),
+            border: Border.all(color: WickColors.mapTreasure),
+          ),
+          child: Text(label,
+              textAlign: TextAlign.center, style: const TextStyle(color: WickColors.text, fontSize: 13)),
+        ),
+      ),
     );
   }
 
@@ -364,7 +400,7 @@ class _AltarPanel extends StatelessWidget {
                   )),
                 ]),
                 const SizedBox(height: 10),
-                const Text('특성 고르기 (고르면 계단이 열려요)', style: label),
+                const Text('특성 고르기 (고르면 계단이 열려요 · 효과는 2층부터)', style: label),
                 const SizedBox(height: 4),
                 Row(children: [
                   for (final t in a.offeredTraits) ...[

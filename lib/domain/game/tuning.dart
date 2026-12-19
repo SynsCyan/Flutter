@@ -15,7 +15,7 @@ class Tuning {
 
   // ── 등불 ──
   static const double oilMax = 100;
-  static const double oilDrainPerSecond = 0.5;
+  static const double oilDrainPerSecond = 1.0; // 셋째 테스트 후기(12/19): 0.5 → 1.0, 2배 빠르게
   static const double fearStackInterval = 3; // 기름 0일 때 3초마다 공포 1스택
   static const int fearStacksForDamage = 5; // 5스택이면 영혼 1칸 피해
   static const double soulToOil = 30; // 영혼 1칸 넣으면 기름 +30
@@ -26,9 +26,10 @@ class Tuning {
   static const double flameDamage = 1;
   static const double flameRangeTiles = 4; // 여우 스태프보다 짧게
   static const double flameSpeedTilesPerSecond = 10;
+  static const double flameCooldownSeconds = 1.0; // 셋째 테스트 후기(12/19): 난사 못하게 1초에 한 번(기본값)
 
   // ── 맞았을 때 ──
-  static const double invulnerableSeconds = 1;
+  static const double invulnerableSeconds = 1.5; // 첫 테스트 후기(12/19): 1초 → 1.5초
   static const double hitKnockbackPixels = 10;
 
   // ── 특수키: 짧은 옆걸음 (사용자 결정 12/17, 거리 1칸) ──
@@ -44,6 +45,18 @@ class Tuning {
   static const double oilDropAmount = 10;
   static const int ashPerEnemy = 1;
   static const int ashPerFloorBoss = 10;
+
+  // ── 방 정리 보상 (사용자 결정 12/19) ──
+  static const double roomClearSoulChance = 0.25; // 적이 있던 방을 다 깨면 25%로 영혼 1칸
+
+  // ── 몹이 나오는 자리 (첫 테스트 후기 12/19) ──
+  static const double spawnSafeTiles = 5; // 들어온 문 앞에서 5칸 안에는 몹이 안 나와요
+
+  // ── 문 (첫 테스트 후기 12/19) ──
+  static const double doorSlackTiles = 0.9; // 문 칸에서 옆으로 0.9칸 어긋나도 문으로 들어가요
+
+  // ── 아이템 얻는 포즈 ──
+  static const double pickupPoseSeconds = 0.7;
 
   // ── 상호작용(받침대·제단·계단) 거리 ──
   static const double interactTiles = 1.4;
@@ -61,9 +74,10 @@ class Tuning {
   static const int treasureAsh = 5;
 
   // ── 함정 방 (기본값) ──
-  static const double spikePeriod = 2; // 가시가 한 번 오르내리는 시간
-  static const double spikeUpSeconds = 0.9; // 그중 올라와 있는 시간
-  static const double spikeWaveOffset = 0.25; // 옆 칸과 어긋나는 시간
+  // 첫 테스트 후기(12/19): 가시를 조금 느리게(한 번 오르내리는 시간 2초 → 2.8초)
+  static const double spikePeriod = 2.8; // 가시가 한 번 오르내리는 시간
+  static const double spikeUpSeconds = 1.1; // 그중 올라와 있는 시간
+  static const double spikeWaveOffset = 0.35; // 옆 칸과 어긋나는 시간
   static const double crumbleDelay = 0.7; // 밟고 나서 무너지기까지
   static const double pitSeconds = 3; // 구멍이 다시 메워지기까지
   static const double trapChestOil = 30; // 보상 상자: 기름 +30 또는 재 5
@@ -73,6 +87,7 @@ class Tuning {
   static const int shopOilPrice = 10; // 재 10 = 기름 +50
   static const int shopOilAmount = 50;
   static const int shopSoulPrice = 15; // 재 15 = 영혼 1칸 회복
+  static const int shopRelicPrice = 20; // 상점 유물 1개 = 재 20 (기본값 12/19, 시안님이 정하면 바꿔요)
   static const int relicSellPrice = 5; // 데모 유물 판매 값: 모두 재 5 (사용자 결정 12/18, 본편은 유물마다 따로)
 
   // 유물 (데모 예시 6개, 기본값)

@@ -45,10 +45,18 @@ class Player {
   double sidestepCooldown = 0;
   Vec knock = Vec.zero;
 
+  /// 아이템을 머리 위로 드는 포즈의 남은 시간(이 동안은 잠깐 멈춰요).
+  double pickupTimer = 0;
+  PickupShow? pickupShow;
+
   Player(this.pos, this.weapon);
 
   bool get isSidestepping => sidestepTimer > 0;
+  bool get isPickingUp => pickupTimer > 0;
 }
+
+/// 머리 위로 드는 물건의 종류(그림만 달라요).
+enum PickupShow { relic, weapon, oil, ash, soul }
 
 class Projectile {
   Vec pos;
@@ -137,6 +145,7 @@ class FloorRun implements EnemyWorld {
   final Map<int, double> cracking = {};
   final Map<int, double> pits = {};
   Vec _lastSafePos = Vec.zero;
+  Vec? _lastKillPos; // 마지막으로 쓰러뜨린 적 자리(방 정리 보상이 떨어지는 곳)
 
   FloorRun._(this.character, this.map, this.rng, this.onAshOffered)
       : souls = Souls(character.stats.souls);
@@ -263,7 +272,7 @@ class FloorRun implements EnemyWorld {
     _updateTraps(dt);
     if (phase != RunPhase.playing) return;
     _updateAttack(dt, input);
-    _updateFlame(input);
+    _updateFlame(dt, input);
 
     for (final e in List.of(enemies)) {
       e.update(dt, this);
@@ -284,7 +293,10 @@ class FloorRun implements EnemyWorld {
     final p = player;
     p.sidestepCooldown -= dt;
     var delta = Vec.zero;
-    if (p.isSidestepping) {
+    if (p.isPickingUp) {
+      p.pickupTimer -= dt;
+      if (p.pickupTimer <= 0) p.pickupShow = null;
+    } else if (p.isSidestepping) {
       p.sidestepTimer -= dt;
       final speed = Tuning.sidestepTiles * tileSize / Tuning.sidestepSeconds;
       delta = p.sidestepDir * (speed * dt);
@@ -307,15 +319,11 @@ class FloorRun implements EnemyWorld {
     // 열린 문에 닿으면 옆방으로 가요.
     if (doorsOpen) {
       for (final entry in layout.doorTiles.entries) {
-        final t = entry.value;
-        final center = RoomLayout.centerOf(t.x, t.y);
-        if ((p.pos.x - center.x).abs() < tileSize / 2 &&
-            (p.pos.y - center.y).abs() < tileSize / 2) {
-          final next = map.neighbor(room, entry.key);
-          if (next != null) {
-            _enterRoom(next, entry.key.opposite);
-            return;
-          }
+        if (!_touchesDoor(p.pos, entry.key, entry.value, input.move)) continue;
+        final next = map.neighbor(room, entry.key);
+        if (next != null) {
+          _enterRoom(next, entry.key.opposite);
+          return;
         }
       }
     }
@@ -323,6 +331,20 @@ class FloorRun implements EnemyWorld {
     if (s != null && s.distanceTo(p.pos) < tileSize * 0.7) {
       phase = RunPhase.cleared;
     }
+  }
+
+  /// 문 칸 안에 들어갔거나, 문 쪽으로 밀면서 문 옆 벽에 붙어 있으면 문으로 쳐요.
+  /// (첫 테스트 후기 12/19: 문이 좁아서 딱 맞춰야만 넘어갔어요.
+  ///  문 크기는 그대로 두고, 옆으로 0.9칸 어긋나도 들어가게 했어요.)
+  bool _touchesDoor(Vec pos, Dir d, ({int x, int y}) t, Vec move) {
+    final c = RoomLayout.centerOf(t.x, t.y);
+    final along = d.dx != 0 ? (pos.x - c.x) * -d.dx : (pos.y - c.y) * -d.dy; // 문에서 방 안쪽으로 얼마나
+    final side = d.dx != 0 ? (pos.y - c.y).abs() : (pos.x - c.x).abs();
+    if (along < tileSize / 2 && side < tileSize / 2) return true; // 문 칸 안
+    final pushing = move.x * d.dx + move.y * d.dy > 0.3;
+    return pushing &&
+        along < tileSize / 2 + Player.radius + 1.5 &&
+        side < tileSize * Tuning.doorSlackTiles;
   }
 
   void _enterRoom(RoomNode next, Dir? fromDoor) {
@@ -347,7 +369,13 @@ class FloorRun implements EnemyWorld {
         : layout.entryPoint(fromDoor);
     player.knock = Vec.zero;
     player.sidestepTimer = 0;
+    player.pickupTimer = 0;
+    player.pickupShow = null;
     _lastSafePos = player.pos;
+    _lastKillPos = null;
+    if (firstVisit && room.type == RoomType.owlShop && shopRelic == null) {
+      shopRelic = Relic.roll(rng, relics);
+    }
     if (firstVisit) {
       final name = switch (room.type) {
         RoomType.fog => '짙은 안개 방 · 기름이 2배로 닳아요',
@@ -364,7 +392,7 @@ class FloorRun implements EnemyWorld {
     if (!room.cleared) {
       switch (room.type) {
         case RoomType.graveyard || RoomType.fog || RoomType.trap:
-          for (final s in layout.spawns) {
+          for (final s in layout.spawnsAwayFrom(player.pos)) {
             final kind =
                 s.kind == SpawnKind.rat ? EnemyKind.sootRat : EnemyKind.waxBlob;
             enemies.add(Enemy(kind, RoomLayout.centerOf(s.x, s.y)));
@@ -390,7 +418,9 @@ class FloorRun implements EnemyWorld {
       case Tile.spike:
         return false;
       case Tile.crumble:
-        return isPit(x, y); // 무너져 구멍이 난 칸은 못 지나가요
+        // 구멍은 적만 막아요. 플레이어는 몸이 걸쳐도 끼지 않고, 몸 한가운데가 구멍 위로 가면 떨어져요
+        // (둘째 테스트 후기 12/19: 걸친 채 바닥이 꺼지면 캐릭터가 걸렸어요).
+        return isPit(x, y) && !playerMove;
       case Tile.door:
         return !(playerMove && doorsOpen);
       case Tile.wall:
@@ -452,6 +482,7 @@ class FloorRun implements EnemyWorld {
         final old = player.weapon;
         player.weapon = pedestalWeapon!;
         pedestalWeapon = old;
+        _pickupPose(PickupShow.weapon);
         texts.add(FloatingText(player.weapon.koreanName, player.pos - const Vec(0, 12)));
       case Interactable.altar:
         phase = RunPhase.altarMenu;
@@ -483,6 +514,7 @@ class FloorRun implements EnemyWorld {
         lastRelic = relic;
         texts.add(FloatingText('유물: ${relic.koreanName}', at - const Vec(0, 22), ttl: 2));
       }
+      if (relic != null) _pickupPose(PickupShow.relic); // 드는 포즈는 유물·무기만(12/19)
     } else if (rng.nextBool()) {
       lantern.refill(Tuning.trapChestOil);
       texts.add(FloatingText('기름 +${Tuning.trapChestOil.toInt()}', at, ttl: 1.5));
@@ -490,6 +522,16 @@ class FloorRun implements EnemyWorld {
       final ash = _gainAsh(Tuning.trapChestAsh);
       texts.add(FloatingText('재 +$ash', at, ttl: 1.5));
     }
+  }
+
+  /// 아이템을 머리 위로 드는 포즈(첫 테스트 후기 12/19). 싸움이 끝난 방에서만 보여 줘요.
+  /// 유물을 얻거나 무기를 바꿀 때만 써요(둘째 후기 12/19: 영혼·기름·재는 포즈 없음).
+  void _pickupPose(PickupShow what) {
+    if (!doorsOpen) return;
+    player.pickupShow = what;
+    player.pickupTimer = Tuning.pickupPoseSeconds;
+    player.sidestepTimer = 0;
+    souls.grantInvulnerability(Tuning.pickupPoseSeconds); // 멈춰 있는 동안 가시에 맞지 않게
   }
 
   /// 재를 얻어요. 유물 '재를 모으는 주머니'가 있으면 20% 더 받아요.
@@ -516,6 +558,10 @@ class FloorRun implements EnemyWorld {
     final tx = (player.pos.x / tileSize).floor();
     final ty = (player.pos.y / tileSize).floor();
     final under = layout.tileAt(tx, ty);
+    if (under == Tile.crumble && isPit(tx, ty) && !player.isSidestepping) {
+      _fallIntoPit(); // 이미 뚫린 구멍으로 걸어 들어가도 떨어져요(구르기로는 건너뛸 수 있어요)
+      return;
+    }
     if (under == Tile.crumble && !isPit(tx, ty)) {
       cracking.putIfAbsent(_tileKey(tx, ty), () => Tuning.crumbleDelay);
     }
@@ -529,13 +575,50 @@ class FloorRun implements EnemyWorld {
     if (under == Tile.spike && spikeUp(tx)) {
       _hitPlayer(RoomLayout.centerOf(tx, ty) + Vec(player.facing.x * 4, player.facing.y * 4));
     }
-    if (under == Tile.floor && phase == RunPhase.playing) _lastSafePos = player.pos;
+    if (phase == RunPhase.playing && _isSafeSpot(player.pos)) _lastSafePos = player.pos;
+  }
+
+  /// 몸 전체(조금 여유 있게)가 보통 바닥 위에 있는 자리인지.
+  /// 무너지는 바닥에 몸이 걸친 자리를 안전한 자리로 기억하면,
+  /// 떨어진 뒤 그 자리로 돌아왔을 때 구멍에 끼어서 못 움직였어요(첫 테스트 후기 12/19).
+  bool _isSafeSpot(Vec p) {
+    const r = Player.radius + 1;
+    final x0 = ((p.x - r) / tileSize).floor();
+    final x1 = ((p.x + r) / tileSize).floor();
+    final y0 = ((p.y - r) / tileSize).floor();
+    final y1 = ((p.y + r) / tileSize).floor();
+    for (var y = y0; y <= y1; y++) {
+      for (var x = x0; x <= x1; x++) {
+        if (layout.tileAt(x, y) != Tile.floor) return false;
+      }
+    }
+    return true;
+  }
+
+  /// 떨어진 뒤 돌아갈 자리. 기억한 자리가 안전하지 않으면 가장 가까운 안전한 바닥 칸 한가운데로 가요.
+  Vec _respawnSpot(Vec from) {
+    if (_isSafeSpot(_lastSafePos)) return _lastSafePos;
+    Vec? best;
+    var bestD = double.infinity;
+    for (var y = 1; y < layout.height - 1; y++) {
+      for (var x = 1; x < layout.width - 1; x++) {
+        final c = RoomLayout.centerOf(x, y);
+        if (!_isSafeSpot(c)) continue;
+        final d = c.distanceTo(from);
+        if (d < bestD) {
+          bestD = d;
+          best = c;
+        }
+      }
+    }
+    return best ?? _lastSafePos;
   }
 
   void _fallIntoPit() {
     souls.loseOne();
     souls.grantInvulnerability(Tuning.invulnerableSeconds);
-    player.pos = _lastSafePos;
+    player.pos = _respawnSpot(player.pos);
+    _lastSafePos = player.pos;
     player.knock = Vec.zero;
     player.sidestepTimer = 0;
     texts.add(FloatingText('떨어졌어요!', player.pos - const Vec(0, 12)));
@@ -543,6 +626,27 @@ class FloorRun implements EnemyWorld {
   }
 
   // ───────────────────────── 올빼미 상점 ─────────────────────────
+
+  /// 올빼미 상점이 파는 유물 하나(상점방에 처음 들어갈 때 아직 없는 유물 중에서 골라요).
+  Relic? shopRelic;
+  bool shopRelicSold = false;
+
+  bool get canBuyShopRelic {
+    final r = shopRelic;
+    return r != null && !shopRelicSold && !relics.contains(r) && ashCarried >= Tuning.shopRelicPrice;
+  }
+
+  /// 상점 유물을 사요(사용자 요청 12/19). 살 수 없으면 false.
+  bool buyShopRelic() {
+    if (phase != RunPhase.shopMenu || !canBuyShopRelic) return false;
+    final r = shopRelic!;
+    ashCarried -= Tuning.shopRelicPrice;
+    relics.add(r);
+    r.apply(lantern, souls, boosts);
+    lastRelic = r;
+    shopRelicSold = true;
+    return true;
+  }
 
   bool canBuy(ShopItem item) {
     if (ashCarried < item.price) return false;
@@ -668,12 +772,21 @@ class FloorRun implements EnemyWorld {
     }
   }
 
-  void _updateFlame(GameInput input) {
+  /// 불꽃 던지기를 다시 쓰기까지 남은 시간(초). 난사를 막아요(12/19).
+  double flameCooldown = 0;
+
+  /// 0이면 바로 쓸 수 있고, 1이면 막 던진 참이에요(랜턴 버튼을 흐리게 그릴 때 써요).
+  double get flameCooldownFraction => (flameCooldown / Tuning.flameCooldownSeconds).clamp(0.0, 1.0);
+
+  void _updateFlame(double dt, GameInput input) {
+    if (flameCooldown > 0) flameCooldown -= dt;
     if (!input.takeFlame()) return;
     if (!flameAvailable) return; // 양손 무기: 버튼이 회색으로 꺼져 있어요
+    if (flameCooldown > 0) return; // 아직 다시 던질 수 없어요
     if (!lantern.spendForFlame()) return;
     _aim();
     _shoot(Tuning.flameRangeTiles, Tuning.flameDamage);
+    flameCooldown = Tuning.flameCooldownSeconds;
   }
 
   void _shoot(double rangeTiles, double damage) {
@@ -710,6 +823,7 @@ class FloorRun implements EnemyWorld {
     for (final e in List.of(enemies)) {
       if (!e.isDead) continue;
       enemies.remove(e);
+      _lastKillPos = e.pos;
       if (e.kind.isBoss) {
         _onBossDefeated(e);
       } else {
@@ -801,6 +915,12 @@ class FloorRun implements EnemyWorld {
     if (room.cleared || enemies.isNotEmpty) return;
     room.cleared = true;
     doorsOpen = true;
+    // 방 정리 보상(사용자 결정 12/19): 적이 있던 방을 다 깨면 25%로 영혼 1칸이 떨어져요.
+    // 보스방은 보스가 이미 영혼을 떨어뜨려서 빼요.
+    if (room.type != RoomType.boss && rng.nextDouble() < Tuning.roomClearSoulChance) {
+      drops.add(Drop(DropKind.soulShard, _lastKillPos ?? layout.center, 1));
+      texts.add(FloatingText('영혼이 떨어졌어요', (_lastKillPos ?? layout.center) - const Vec(0, 12)));
+    }
   }
 
   void _tickTexts(double dt) {

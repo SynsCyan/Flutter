@@ -61,6 +61,8 @@ class WorldPainter {
         DropKind.soulShard => WickColors.soul,
       };
       final bob = math.sin(t * 6 + d.pos.x) * 1;
+      // 영혼은 체력 칸과 같은 불꽃 그림으로 보여 줘요(방 정리 보상이 눈에 띄게, 12/19).
+      if (d.kind == DropKind.soulShard && _sprSized(canvas, 'flame_lit', _o(d.pos + Vec(0, bob)), 10)) continue;
       canvas.drawRect(Rect.fromCenter(center: _o(d.pos + Vec(0, bob)), width: 5, height: 5),
           Paint()..color = c);
     }
@@ -95,7 +97,9 @@ class WorldPainter {
 
   // ───────────── 도트 그림 돕기 ─────────────
 
-  static final Paint _pix = Paint()..filterQuality = FilterQuality.none;
+  static final Paint _pix = Paint()
+    ..filterQuality = FilterQuality.none
+    ..isAntiAlias = false;
   static final Paint _white = Paint()
     ..filterQuality = FilterQuality.none
     ..colorFilter = const ColorFilter.mode(Color(0xFFFFFFFF), BlendMode.srcIn);
@@ -103,8 +107,20 @@ class WorldPainter {
   static bool get _hasSprites => (WickSprites.current?.count ?? 0) > 0;
 
   /// 그림 [name]을 [at] 가운데(또는 [bottom]이면 발밑)에 그려요. 그림이 없으면 false.
+  /// 그림을 높이 [height]픽셀로 줄여서 가운데에 그려요.
+  static bool _sprSized(Canvas canvas, String name, Offset at, double height) {
+    final img = WickSprites.current?[name];
+    if (img == null) return false;
+    final w = img.width * height / img.height;
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromCenter(center: at, width: w, height: height), _pix);
+    return true;
+  }
+
+  /// [tile]이면 칸끼리 아주 조금(0.3픽셀) 겹쳐 그려요. 화면을 키울 때 칸 사이에
+  /// 가는 틈이 보여서 벽이 끊겨 보이던 것을 막아요(첫 테스트 후기 12/19).
   static bool _spr(Canvas canvas, String name, Offset at,
-      {bool bottom = false, double rotation = 0, bool flash = false}) {
+      {bool bottom = false, double rotation = 0, bool flash = false, bool tile = false}) {
     final img = WickSprites.current?[name];
     if (img == null) return false;
     final w = img.width.toDouble(), h = img.height.toDouble();
@@ -112,7 +128,9 @@ class WorldPainter {
     final paint = flash ? _white : _pix;
     if (rotation == 0) {
       final top = bottom ? at.dy - h : at.dy - h / 2;
-      canvas.drawImageRect(img, src, Rect.fromLTWH((at.dx - w / 2).roundToDouble(), top.roundToDouble(), w, h), paint);
+      final pad = tile ? 0.3 : 0.0;
+      canvas.drawImageRect(img, src,
+          Rect.fromLTWH((at.dx - w / 2).roundToDouble(), top.roundToDouble(), w + pad, h + pad), paint);
     } else {
       canvas.save();
       canvas.translate(at.dx, at.dy);
@@ -128,7 +146,8 @@ class WorldPainter {
     if (!_hasSprites) return;
     for (var y = -1; y <= (screenHeight / tileSize).ceil(); y++) {
       for (var x = -1; x <= (screenWidth / tileSize).ceil(); x++) {
-        _spr(canvas, 'wall_bricks', Offset(cam.x + (x + 0.5) * tileSize, cam.y + (y + 0.5) * tileSize));
+        _spr(canvas, 'wall_bricks', Offset(cam.x + (x + 0.5) * tileSize, cam.y + (y + 0.5) * tileSize),
+            tile: true);
       }
     }
     canvas.drawRect(const Rect.fromLTWH(0, 0, screenWidth, screenHeight), Paint()..color = const Color(0xAA05070F));
@@ -153,7 +172,12 @@ class WorldPainter {
   static bool _tileSprites(Canvas canvas, FloorRun run) {
     if (!_hasSprites) return false;
     final l = run.layout;
-    bool walk(int x, int y) => l.tileAt(x, y) != Tile.wall;
+    // 벽 그림을 고를 때 문은 벽처럼 봐요. 문 옆 벽이 '앞면' 그림으로 그려져
+    // 검은 띠가 생기던 것을 막아요(둘째 테스트 후기 12/19).
+    bool walk(int x, int y) {
+      final t = l.tileAt(x, y);
+      return t != Tile.wall && t != Tile.door;
+    }
     for (var y = 0; y < l.height; y++) {
       for (var x = 0; x < l.width; x++) {
         final r = Rect.fromLTWH(x * tileSize, y * tileSize, tileSize, tileSize);
@@ -161,13 +185,13 @@ class WorldPainter {
         final tile = l.tileAt(x, y);
         if (tile == Tile.wall) {
           if (walk(x, y + 1)) {
-            _spr(canvas, _hash(x, y) % 5 == 0 ? 'wall_face_moss' : 'wall_face', c);
+            _spr(canvas, _hash(x, y) % 5 == 0 ? 'wall_face_moss' : 'wall_face', c, tile: true);
           } else if (walk(x + 1, y)) {
-            _spr(canvas, 'wall_side_r', c);
+            _spr(canvas, 'wall_side_r', c, tile: true);
           } else if (walk(x - 1, y)) {
-            _spr(canvas, 'wall_side_l', c);
+            _spr(canvas, 'wall_side_l', c, tile: true);
           } else {
-            _spr(canvas, 'wall_bricks', c);
+            _spr(canvas, 'wall_bricks', c, tile: true);
             if (walk(x, y - 1)) {
               canvas.drawRect(Rect.fromLTWH(r.left, r.top, tileSize, 2), Paint()..color = WickColors.wallTop);
             }
@@ -185,7 +209,7 @@ class WorldPainter {
           _spr(canvas, run.doorsOpen ? 'door_open' : 'door_barred', c, rotation: rot);
           continue;
         }
-        _spr(canvas, _floorName(x, y, run.room.type), c);
+        _spr(canvas, _floorName(x, y, run.room.type), c, tile: true);
         switch (tile) {
           case Tile.grave:
             _spr(canvas, 'grave_${_hash(x, y) % 3}', Offset(c.dx, r.bottom), bottom: true);
@@ -448,16 +472,59 @@ class WorldPainter {
     if (moving) _walkClock += 1 / 60;
     final d = _dirName(p.facing);
     String name;
+    final feet = _o(p.pos) + const Offset(0, Player.radius + 2);
+    if (p.isPickingUp) {
+      // 아이템을 머리 위로 들어요(첫 테스트 후기 12/19).
+      if (!_spr(canvas, 'hero_pickup', feet, bottom: true)) return false;
+      _pickupItem(canvas, p.pickupShow, feet - const Offset(0, 22), t);
+      return true;
+    }
     if (p.isSidestepping) {
       name = p.sidestepDir.x < 0 ? 'hero_dash_left' : 'hero_dash_right';
     } else if (p.swingTimer > 0) {
       name = 'hero_attack_$d';
-    } else if (moving && (d == 'down' || d == 'up') && (_walkClock * 6).floor().isOdd) {
-      name = 'hero_${d}_1';
+    } else if (moving && (_walkClock * 6).floor().isOdd) {
+      name = 'hero_${d}_1'; // 옆으로 걸을 때도 둘째 칸이 있어요(12/19)
     } else {
       name = 'hero_${d}_0';
     }
-    return _spr(canvas, name, _o(p.pos) + const Offset(0, Player.radius + 2), bottom: true);
+    return _spr(canvas, name, feet, bottom: true);
+  }
+
+  /// 머리 위로 든 물건. 반짝이는 빛 위에 물건 모양을 작게 그려요.
+  static void _pickupItem(Canvas canvas, PickupShow? what, Offset at, double t) {
+    final glow = 0.35 + 0.15 * math.sin(t * 10);
+    canvas.drawCircle(at, 7, Paint()..color = WickColors.lanternGlow.withValues(alpha: glow));
+    switch (what) {
+      case PickupShow.soul:
+        if (_sprSized(canvas, 'flame_lit', at, 10)) return;
+      case PickupShow.relic:
+        final path = Path()
+          ..moveTo(at.dx, at.dy - 4)
+          ..lineTo(at.dx + 4, at.dy)
+          ..lineTo(at.dx, at.dy + 4)
+          ..lineTo(at.dx - 4, at.dy)
+          ..close();
+        canvas.drawPath(path, Paint()..color = const Color(0xFFF2C14E));
+        canvas.drawPath(path, Paint()
+          ..color = const Color(0xFF7A4E12)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1);
+        return;
+      case PickupShow.weapon:
+        canvas.drawRect(Rect.fromCenter(center: at, width: 2, height: 9), Paint()..color = const Color(0xFFD8DCE6));
+        canvas.drawRect(Rect.fromCenter(center: at + const Offset(0, 3), width: 6, height: 2),
+            Paint()..color = const Color(0xFF8A5A2B));
+        return;
+      default:
+        break;
+    }
+    final color = switch (what) {
+      PickupShow.oil => WickColors.oil,
+      PickupShow.ash => WickColors.ash,
+      _ => WickColors.soul,
+    };
+    canvas.drawRect(Rect.fromCenter(center: at, width: 6, height: 6), Paint()..color = color);
   }
 
   static void _player(Canvas canvas, FloorRun run, double t) {
@@ -470,7 +537,7 @@ class WorldPainter {
       canvas.drawArc(Rect.fromCircle(center: c, radius: reach), p.swingAngle - sweep / 2, sweep, true,
           Paint()..color = WickColors.swing.withValues(alpha: (p.swingTimer / 0.15) * 0.55));
     }
-    final blink = run.souls.isInvulnerable && !p.isSidestepping && (t * 16).floor().isEven;
+    final blink = run.souls.isInvulnerable && !p.isSidestepping && !p.isPickingUp && (t * 16).floor().isEven;
     if (!blink && _playerSprite(canvas, run, t)) return;
     if (!blink) {
       canvas.drawRect(Rect.fromCenter(center: c, width: 11, height: 11), Paint()..color = WickColors.retriever);
