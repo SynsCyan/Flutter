@@ -51,6 +51,42 @@ class RoomLayout {
     return centerOf(t.x - fromDoor.dx, t.y - fromDoor.dy);
   }
 
+  /// 들어온 자리([entry])에서 [minTiles]칸 안에 있는 몹 자리는 멀리 옮겨요.
+  /// (첫 테스트 후기 12/19: 문으로 들어가자마자 몹이 붙어 있었어요.)
+  /// 옮길 때는 원래 자리에서 가장 가까운, 문에서 충분히 먼 빈 바닥 칸을 골라요.
+  List<EnemySpawn> spawnsAwayFrom(Vec entry, {double minTiles = Tuning.spawnSafeTiles}) {
+    final minPx = minTiles * tileSize;
+    final used = <int>{};
+    final result = <EnemySpawn>[];
+    bool farEnough(int x, int y) => centerOf(x, y).distanceTo(entry) >= minPx;
+    for (final s in spawns) {
+      if (farEnough(s.x, s.y) && used.add(s.y * width + s.x)) {
+        result.add(s);
+        continue;
+      }
+      ({int x, int y})? best;
+      var bestD = double.infinity;
+      for (var y = 1; y < height - 1; y++) {
+        for (var x = 1; x < width - 1; x++) {
+          if (tiles[y][x] != Tile.floor || !farEnough(x, y)) continue;
+          if (used.contains(y * width + x)) continue;
+          final d = centerOf(x, y).distanceTo(centerOf(s.x, s.y));
+          if (d < bestD) {
+            bestD = d;
+            best = (x: x, y: y);
+          }
+        }
+      }
+      if (best == null) {
+        result.add(s);
+      } else {
+        used.add(best.y * width + best.x);
+        result.add(EnemySpawn(s.kind, best.x, best.y));
+      }
+    }
+    return result;
+  }
+
   /// 모든 방은 화면 한 장(320×180)에 딱 맞는 19×11칸이에요.
   /// 19×16 = 304, 11×16 = 176픽셀이라 남는 가장자리(좌우 8, 위아래 2픽셀)는 벽으로 칠해요.
   /// 그래서 방 안에서 화면이 움직이지 않아요(아이작처럼 방 하나 = 화면 하나).
