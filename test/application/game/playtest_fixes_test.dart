@@ -29,10 +29,12 @@ void main() {
     }
   });
 
-  test('몹 이동속도를 낮췄어요', () {
-    expect(EnemyKind.sootRat.tilesPerSecond, lessThan(2.4));
-    expect(EnemyKind.waxBlob.tilesPerSecond, lessThan(1.0));
-    expect(EnemyKind.sootRatKing.tilesPerSecond, lessThan(1.3));
+  test('그을음 쥐만 2칸/초로 낮췄어요(나머지는 그대로)', () {
+    expect(EnemyKind.sootRat.tilesPerSecond, 2);
+    expect(EnemyKind.waxBlob.tilesPerSecond, 1.0);
+    expect(EnemyKind.sootRatKing.tilesPerSecond, 1.3);
+    expect(EnemyKind.ratDashTiles, 7);
+    expect(EnemyKind.kingChargeTiles, 8);
   });
 
   test('문: 옆으로 반 칸 넘게 어긋나도 문 쪽으로 밀면 들어가요', () {

@@ -12,14 +12,14 @@ import 'geometry.dart';
 import 'tuning.dart';
 
 enum EnemyKind {
-  // 첫 테스트 후기(12/19): 몹 이동속도를 낮췄어요(쥐 2.4→1.8, 촛농 1.0→0.8, 쥐 왕 1.3→1.05).
-  sootRat('그을음 쥐', hp: 1, radius: 5, tilesPerSecond: 1.8),
-  waxBlob('촛농 덩어리', hp: 3, radius: 6, tilesPerSecond: 0.8),
-  sootRatKing('그을음 쥐 왕', hp: 12, radius: 12, tilesPerSecond: 1.05);
+  // 그을음 쥐만 2.4 → 2칸/초로 낮췄어요(사용자 결정 12/19). 나머지 속도는 그대로예요.
+  sootRat('그을음 쥐', hp: 1, radius: 5, tilesPerSecond: 2),
+  waxBlob('촛농 덩어리', hp: 3, radius: 6, tilesPerSecond: 1.0),
+  sootRatKing('그을음 쥐 왕', hp: 12, radius: 12, tilesPerSecond: 1.3);
 
-  /// 돌진 속도(칸/초). 쥐 7→5.5, 쥐 왕 8→6.5.
-  static const double ratDashTiles = 5.5;
-  static const double kingChargeTiles = 6.5;
+  /// 돌진 속도(칸/초).
+  static const double ratDashTiles = 7;
+  static const double kingChargeTiles = 8;
 
   final String koreanName;
   final double hp;
