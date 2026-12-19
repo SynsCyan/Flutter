@@ -130,4 +130,70 @@ void main() {
     expect(run.player.isPickingUp, isFalse);
     expect(run.player.pos.distanceTo(at), greaterThan(4));
   });
+
+  test('무기방(시작 방)은 출구가 1개이고, 나머지 옆칸에는 방이 없어요(12/19 둘째 후기)', () {
+    for (var seed = 1; seed <= 40; seed++) {
+      final m = FloorGenerator.generate(seed: seed);
+      final start = m.rooms[FloorMap.startCell]!;
+      expect(start.type, RoomType.weapon);
+      expect(start.doors.length, 1, reason: 'seed $seed');
+      for (final d in Dir.values) {
+        final has = m.rooms.containsKey(FloorMap.startCell.step(d));
+        expect(has, d == start.doors.single, reason: 'seed $seed, $d');
+      }
+      expect(m.rooms.length, Tuning.floor1Rooms + 1);
+      expect(m.isFullyConnected, isTrue);
+    }
+  });
+
+  test('함정 방: 무너지는 바닥에 몸이 걸친 채 바닥이 꺼져도 끼지 않고 움직여요(12/19 둘째 후기)', () {
+    final run = FloorRun.start(seed: 3);
+    goToRoom(run, RoomType.trap);
+    run.enemies.clear();
+    idle(run, 1.6);
+    // 무너지는 바닥(7,3) 한가운데에 서서 금이 가게 한 뒤, 옆 바닥(6,3)으로 반쯤 비켜서요.
+    run.player.pos = RoomLayout.centerOf(7, 3);
+    run.update(1 / 60, GameInput());
+    expect(run.isCracking(7, 3), isTrue);
+    run.player.pos = RoomLayout.centerOf(6, 3) + const Vec(4, 0); // 몸 오른쪽이 (7,3)에 걸쳐 있어요
+    idle(run, 0.8);
+    expect(run.isPit(7, 3), isTrue);
+    final at = run.player.pos;
+    expect(at.distanceTo(RoomLayout.centerOf(6, 3) + const Vec(4, 0)), lessThan(1), reason: '한가운데가 바닥이라 안 떨어져요');
+    final input = GameInput()..move = const Vec(-1, 0);
+    for (var i = 0; i < 10; i++) {
+      run.update(1 / 60, input);
+    }
+    expect(run.player.pos.x, lessThan(at.x - 4), reason: '걸쳐 있어도 끼지 않아요');
+    // 구멍으로 걸어 들어가면 떨어져요.
+    final souls = run.souls.current;
+    run.player.pos = RoomLayout.centerOf(7, 3);
+    run.update(1 / 60, GameInput());
+    expect(run.souls.current, souls - 1);
+  });
+
+  test('올빼미 상점: 유물 하나를 재 20에 팔아요, 한 번만(12/19)', () {
+    final run = FloorRun.start(seed: 5);
+    goToRoom(run, RoomType.owlShop);
+    expect(run.shopRelic, isNotNull);
+    expect(run.relics.contains(run.shopRelic), isFalse);
+    run.ashCarried = Tuning.shopRelicPrice + 3;
+    run.player.pos = run.owlPos! + const Vec(0, 14);
+    run.update(1 / 60, GameInput()..pressSpecial());
+    expect(run.phase, RunPhase.shopMenu);
+    final r = run.shopRelic!;
+    expect(run.buyShopRelic(), isTrue);
+    expect(run.relics, contains(r));
+    expect(run.ashCarried, 3);
+    expect(run.buyShopRelic(), isFalse, reason: '한 번만 팔아요');
+  });
+
+  test('영혼을 주울 때는 드는 포즈가 없어요(유물·무기만)', () {
+    final run = FloorRun.start(seed: 7);
+    run.drops.add(Drop(DropKind.soulShard, run.player.pos, 1));
+    run.souls.current = 3;
+    run.update(1 / 60, GameInput());
+    expect(run.souls.current, 4);
+    expect(run.player.isPickingUp, isFalse);
+  });
 }

@@ -172,7 +172,12 @@ class WorldPainter {
   static bool _tileSprites(Canvas canvas, FloorRun run) {
     if (!_hasSprites) return false;
     final l = run.layout;
-    bool walk(int x, int y) => l.tileAt(x, y) != Tile.wall;
+    // 벽 그림을 고를 때 문은 벽처럼 봐요. 문 옆 벽이 '앞면' 그림으로 그려져
+    // 검은 띠가 생기던 것을 막아요(둘째 테스트 후기 12/19).
+    bool walk(int x, int y) {
+      final t = l.tileAt(x, y);
+      return t != Tile.wall && t != Tile.door;
+    }
     for (var y = 0; y < l.height; y++) {
       for (var x = 0; x < l.width; x++) {
         final r = Rect.fromLTWH(x * tileSize, y * tileSize, tileSize, tileSize);

@@ -149,7 +149,18 @@ class FloorGenerator {
     final rooms = <Cell, RoomNode>{
       start: RoomNode(start, floor == 1 ? RoomType.weapon : RoomType.graveyard),
     };
-    final order = <Cell>[start];
+    // 시작 방(무기방)은 출구가 하나예요. 그 문 쪽 한 칸에만 방을 놓고,
+    // 시작 방의 나머지 세 옆칸에는 방을 만들지 않아요(사용자 결정 12/19).
+    final exitDir = Dir.values[rng.nextInt(4)];
+    final exit = start.step(exitDir);
+    rooms[exit] = RoomNode(exit, RoomType.graveyard);
+    rooms[start]!.doors.add(exitDir);
+    rooms[exit]!.doors.add(exitDir.opposite);
+    final blocked = {
+      for (final d in Dir.values)
+        if (d != exitDir) start.step(d),
+    };
+    final order = <Cell>[exit];
     var guard = 0;
     while (rooms.length < count + 1 && guard++ < 2000) {
       final from = order[rng.nextInt(order.length)];
@@ -159,6 +170,7 @@ class FloorGenerator {
         continue;
       }
       if (rooms.containsKey(to)) continue; // 이미 방이 있으면 건너뛰어요
+      if (blocked.contains(to)) continue; // 시작 방 옆칸은 비워 둬요
       rooms[to] = RoomNode(to, RoomType.graveyard);
       rooms[from]!.doors.add(d);
       rooms[to]!.doors.add(d.opposite);

@@ -373,6 +373,9 @@ class FloorRun implements EnemyWorld {
     player.pickupShow = null;
     _lastSafePos = player.pos;
     _lastKillPos = null;
+    if (firstVisit && room.type == RoomType.owlShop && shopRelic == null) {
+      shopRelic = Relic.roll(rng, relics);
+    }
     if (firstVisit) {
       final name = switch (room.type) {
         RoomType.fog => '짙은 안개 방 · 기름이 2배로 닳아요',
@@ -415,7 +418,9 @@ class FloorRun implements EnemyWorld {
       case Tile.spike:
         return false;
       case Tile.crumble:
-        return isPit(x, y); // 무너져 구멍이 난 칸은 못 지나가요
+        // 구멍은 적만 막아요. 플레이어는 몸이 걸쳐도 끼지 않고, 몸 한가운데가 구멍 위로 가면 떨어져요
+        // (둘째 테스트 후기 12/19: 걸친 채 바닥이 꺼지면 캐릭터가 걸렸어요).
+        return isPit(x, y) && !playerMove;
       case Tile.door:
         return !(playerMove && doorsOpen);
       case Tile.wall:
@@ -486,7 +491,6 @@ class FloorRun implements EnemyWorld {
       case Interactable.spring:
         lantern.fill();
         room.lootTaken = true;
-        _pickupPose(PickupShow.oil);
         texts.add(FloatingText('기름 가득', player.pos - const Vec(0, 12)));
       case Interactable.owl:
         owlLine = null;
@@ -510,19 +514,18 @@ class FloorRun implements EnemyWorld {
         lastRelic = relic;
         texts.add(FloatingText('유물: ${relic.koreanName}', at - const Vec(0, 22), ttl: 2));
       }
-      _pickupPose(relic != null ? PickupShow.relic : PickupShow.oil);
+      if (relic != null) _pickupPose(PickupShow.relic); // 드는 포즈는 유물·무기만(12/19)
     } else if (rng.nextBool()) {
       lantern.refill(Tuning.trapChestOil);
-      _pickupPose(PickupShow.oil);
       texts.add(FloatingText('기름 +${Tuning.trapChestOil.toInt()}', at, ttl: 1.5));
     } else {
       final ash = _gainAsh(Tuning.trapChestAsh);
-      _pickupPose(PickupShow.ash);
       texts.add(FloatingText('재 +$ash', at, ttl: 1.5));
     }
   }
 
   /// 아이템을 머리 위로 드는 포즈(첫 테스트 후기 12/19). 싸움이 끝난 방에서만 보여 줘요.
+  /// 유물을 얻거나 무기를 바꿀 때만 써요(둘째 후기 12/19: 영혼·기름·재는 포즈 없음).
   void _pickupPose(PickupShow what) {
     if (!doorsOpen) return;
     player.pickupShow = what;
@@ -555,6 +558,10 @@ class FloorRun implements EnemyWorld {
     final tx = (player.pos.x / tileSize).floor();
     final ty = (player.pos.y / tileSize).floor();
     final under = layout.tileAt(tx, ty);
+    if (under == Tile.crumble && isPit(tx, ty) && !player.isSidestepping) {
+      _fallIntoPit(); // 이미 뚫린 구멍으로 걸어 들어가도 떨어져요(구르기로는 건너뛸 수 있어요)
+      return;
+    }
     if (under == Tile.crumble && !isPit(tx, ty)) {
       cracking.putIfAbsent(_tileKey(tx, ty), () => Tuning.crumbleDelay);
     }
@@ -619,6 +626,27 @@ class FloorRun implements EnemyWorld {
   }
 
   // ───────────────────────── 올빼미 상점 ─────────────────────────
+
+  /// 올빼미 상점이 파는 유물 하나(상점방에 처음 들어갈 때 아직 없는 유물 중에서 골라요).
+  Relic? shopRelic;
+  bool shopRelicSold = false;
+
+  bool get canBuyShopRelic {
+    final r = shopRelic;
+    return r != null && !shopRelicSold && !relics.contains(r) && ashCarried >= Tuning.shopRelicPrice;
+  }
+
+  /// 상점 유물을 사요(사용자 요청 12/19). 살 수 없으면 false.
+  bool buyShopRelic() {
+    if (phase != RunPhase.shopMenu || !canBuyShopRelic) return false;
+    final r = shopRelic!;
+    ashCarried -= Tuning.shopRelicPrice;
+    relics.add(r);
+    r.apply(lantern, souls, boosts);
+    lastRelic = r;
+    shopRelicSold = true;
+    return true;
+  }
 
   bool canBuy(ShopItem item) {
     if (ashCarried < item.price) return false;
@@ -870,7 +898,6 @@ class FloorRun implements EnemyWorld {
         _gainAsh(d.amount);
       case DropKind.soulShard:
         souls.heal(d.amount);
-        _pickupPose(PickupShow.soul);
         texts.add(FloatingText('영혼 +${d.amount}', player.pos - const Vec(0, 12)));
     }
   }

@@ -13,13 +13,20 @@ import 'package:hello_world/domain/game/weapon.dart';
 void walkThroughDoor(FloorRun run, Dir d) {
   final before = run.room;
   final input = GameInput()..move = Vec(d.dx.toDouble(), d.dy.toDouble());
+  var last = run.player.pos;
+  var stuck = 0;
+  var sidestep = 0;
   for (var i = 0; i < 600 && run.room == before; i++) {
-    // 문 가운데 줄로 맞춰 가요.
+    // 문 가운데 줄로 맞춰 가요. 받침대 같은 물건에 막히면 잠깐 옆으로 비켜 가요.
     final door = run.layout.doorTiles[d]!;
     final target = RoomLayout.centerOf(door.x, door.y);
-    final to = (target - run.player.pos);
-    input.move = to.normalized;
+    final to = (target - run.player.pos).normalized;
+    input.move = sidestep > 0 ? (to + to.perpendicular * 1.5).normalized : to;
+    if (sidestep > 0) sidestep--;
     run.update(1 / 60, input);
+    stuck = run.player.pos.distanceTo(last) < 0.2 && !run.player.isPickingUp ? stuck + 1 : 0;
+    last = run.player.pos;
+    if (stuck > 8) sidestep = 25;
   }
   expect(run.room, isNot(before), reason: '$d 문으로 못 나갔어요');
 }
