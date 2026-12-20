@@ -21,7 +21,7 @@ class WickApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '심지: 라이트 키퍼',
+      title: 'WICK : The Lightkeeper',
       debugShowCheckedModeBanner: false,
       initialRoute: AppRoutes.intro,
       routes: AppRoutes.table,
