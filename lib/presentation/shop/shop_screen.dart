@@ -31,7 +31,7 @@ enum ShopMerchant {
 /// 물건 칸 하나.
 class ShopEntry {
   final Key key;
-  final String icon; // assets/ui/shop/ 안의 그림 이름
+  final String icon; // assets/ui/shop/ 안의 그림 이름, 또는 'assets/...png' 전체 경로
   final String name;
   final String description;
 
@@ -220,7 +220,7 @@ class _ShopScreenState extends State<ShopScreen> {
   // ---------- 그림 조각 ----------
 
   Widget _img(String name, {double? w, double? h, Rect? slice, BoxFit fit = BoxFit.fill}) => Image.asset(
-        '$_dir$name.png',
+        name.contains('/') ? name : '$_dir$name.png',
         width: w,
         height: h,
         fit: fit,

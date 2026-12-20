@@ -45,6 +45,15 @@ class WickSprites {
     'blob_0', 'blob_1', 'blob_squash',
     // 올빼미 상인
     'owl_idle', 'owl_blink',
+    // 유물 아이콘 13종, 미니맵 특수방 아이콘 5종(12/20, tool/art/hud_parts.py)
+    for (final r in [
+      'thickWick', 'bigOilCan', 'pilgrimHeart', 'glassShade', 'lightBoots', 'ashPouch', //
+      'oldKey', 'moth', 'inkBottle', 'waxSeal', 'flameCage', 'redWick', 'spiritLantern',
+    ])
+      'relic_$r',
+    for (final m in ['treasure', 'owlShop', 'boss', 'trap', 'fog']) 'mm_$m',
+    // HUD 판 테두리·기름 막대 틀(잼민이 HUD 프레임)
+    'hud_panel', 'hud_oil_frame',
   ];
 
   /// 그림을 읽어요. 여러 번 불러도 한 번만 읽어요.

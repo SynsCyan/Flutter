@@ -69,7 +69,8 @@ class HudLayout {
   double get leftInfoBottom => stickCenter.dy - stickRadius - gap * 1.5;
 }
 
-/// 판 바탕(돌 테두리 느낌의 어두운 남색).
+/// 판 바탕: 잼민이 HUD 프레임(12/20)의 돌 테두리 판(모서리 판, 테두리, 바탕)을 9칸으로 늘려 그려요.
+/// 그림(가로 182)을 판 너비에 맞게 줄여서, 모서리 판은 비율 그대로 두고 가운데만 늘려요.
 class HudPanelBackground extends StatelessWidget {
   final HudLayout layout;
   const HudPanelBackground({super.key, required this.layout});
@@ -82,22 +83,46 @@ class _PanelBgPainter extends CustomPainter {
   final HudLayout l;
   _PanelBgPainter(this.l);
 
+  static const _center = Rect.fromLTRB(32, 20, 150, 22);
+
   @override
   void paint(Canvas canvas, Size size) {
-    final bg = Paint()..color = const Color(0xFF0D0F1C);
-    final edge = Paint()
-      ..color = const Color(0xFF3A4058)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
+    final img = WickSprites.current?['hud_panel'];
     for (final r in [l.left, l.right]) {
-      canvas.drawRect(r, bg);
-      canvas.drawRect(r.deflate(3), edge);
+      if (img != null) {
+        final s = r.width / img.width;
+        canvas.save();
+        canvas.translate(r.left, r.top);
+        canvas.scale(s);
+        canvas.drawImageNine(img, _center, Rect.fromLTWH(0, 0, img.width.toDouble(), r.height / s),
+            Paint()..filterQuality = FilterQuality.none);
+        canvas.restore();
+      } else {
+        canvas.drawRect(r, Paint()..color = const Color(0xFF0D0F1C));
+        canvas.drawRect(
+            r.deflate(3),
+            Paint()
+              ..color = const Color(0xFF3A4058)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2);
+      }
     }
   }
 
   @override
   bool shouldRepaint(_PanelBgPainter old) => old.l.screen != l.screen;
 }
+
+/// 칸 테두리(무기·재·스텟·미니맵·유물 칸): HUD 프레임의 미니맵 칸 그림을 9칸으로 늘려요.
+const BoxDecoration hudBox = BoxDecoration(
+  color: Color(0xFF0B0B18),
+  image: DecorationImage(
+    image: AssetImage('assets/ui/hud/box.png'),
+    centerSlice: Rect.fromLTRB(18, 18, 137, 138),
+    scale: 2.2,
+    filterQuality: FilterQuality.none,
+  ),
+);
 
 /// 왼쪽 판 위쪽: 영혼 불꽃, 기름, 공포, 무기.
 class LeftHudPanel extends StatelessWidget {
@@ -127,7 +152,7 @@ class LeftHudPanel extends StatelessWidget {
           SizedBox(height: l.gap),
           SizedBox(
             key: const Key('hud_oil'),
-            height: math.max(12, slot * 0.42),
+            height: math.max(16, width * 0.34), // 놋쇠 틀 비율(158×65)에 가깝게
             child: CustomPaint(painter: _OilPainter(run.lantern.oil / run.lantern.maxOil, run.lantern.oil.ceil())),
           ),
           SizedBox(height: l.gap * 0.6),
@@ -200,32 +225,48 @@ class SoulSlots extends CustomPainter {
   bool shouldRepaint(SoulSlots old) => true;
 }
 
+/// 기름 막대: HUD 프레임의 놋쇠 틀(158×65) 안 홈(가로 11~149, 세로 25~45)에 기름 양만큼 주황을 채워요.
 class _OilPainter extends CustomPainter {
   final double ratio;
   final int value;
   _OilPainter(this.ratio, this.value);
 
+  static const _w = 158.0, _h = 65.0;
+  static const _trough = Rect.fromLTRB(11, 25, 149, 46);
+
   @override
   void paint(Canvas canvas, Size size) {
-    final tube = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2));
-    canvas.drawRRect(tube, Paint()..color = const Color(0xFF2A1A10));
-    canvas.save();
-    canvas.clipRRect(tube);
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width * ratio.clamp(0, 1), size.height), Paint()..color = WickColors.oil);
-    canvas.restore();
-    canvas.drawRRect(
-        tube,
-        Paint()
-          ..color = const Color(0xFF8A6A3A)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5);
+    final frame = WickSprites.current?['hud_oil_frame'];
+    final sx = size.width / _w, sy = size.height / _h;
+    final trough = Rect.fromLTRB(_trough.left * sx, _trough.top * sy, _trough.right * sx, _trough.bottom * sy);
+    final full = Rect.fromLTWH(trough.left, trough.top, trough.width * ratio.clamp(0, 1), trough.height);
+    if (frame != null) {
+      canvas.drawImageRect(
+          frame, Rect.fromLTWH(0, 0, _w, _h), Offset.zero & size, Paint()..filterQuality = FilterQuality.none);
+      canvas.drawRect(full, Paint()..color = WickColors.oil);
+      canvas.drawRect(
+          Rect.fromLTWH(full.left, full.top, full.width, full.height * 0.3), Paint()..color = const Color(0x55FFFFFF));
+    } else {
+      final tube = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2));
+      canvas.drawRRect(tube, Paint()..color = const Color(0xFF2A1A10));
+      canvas.save();
+      canvas.clipRRect(tube);
+      canvas.drawRect(
+          Rect.fromLTWH(0, 0, size.width * ratio.clamp(0, 1), size.height), Paint()..color = WickColors.oil);
+      canvas.restore();
+    }
     final tp = TextPainter(
       text: TextSpan(
           text: '기름 $value',
-          style: TextStyle(fontFamily: 'Roboto', color: WickColors.text, fontSize: size.height * 0.62, height: 1)),
+          style: TextStyle(
+              fontFamily: 'Roboto',
+              color: WickColors.text,
+              fontSize: trough.height * 0.8,
+              height: 1,
+              shadows: const [Shadow(color: Color(0xFF000000), blurRadius: 2)])),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(canvas, Offset((size.width - tp.width) / 2, (size.height - tp.height) / 2));
+    tp.paint(canvas, Offset(trough.center.dx - tp.width / 2, trough.center.dy - tp.height / 2));
   }
 
   @override
@@ -258,11 +299,7 @@ class _WeaponSlot extends StatelessWidget {
       key: const Key('hud_weapon'),
       height: height,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: const Color(0xFF151A2C),
-        border: Border.all(color: const Color(0xFF6B7392), width: 1.5),
-        borderRadius: BorderRadius.circular(4),
-      ),
+      decoration: hudBox,
       child: FittedBox(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -285,12 +322,8 @@ class _StatsBox extends StatelessWidget {
     final move = run.stats.moveTilesPerSecond * run.boosts.moveScale;
     return Container(
       key: const Key('hud_stats'),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF151A2C),
-        border: Border.all(color: const Color(0xFF6B7392), width: 1.5),
-        borderRadius: BorderRadius.circular(4),
-      ),
+      padding: const EdgeInsets.all(7),
+      decoration: hudBox,
       child: ClipRect(
         child: OverflowBox(
           alignment: Alignment.topLeft,
@@ -342,18 +375,19 @@ class RightHudPanel extends StatelessWidget {
       child: ValueListenableBuilder<int>(
         valueListenable: frame,
         builder: (_, __, ___) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Center(child: MiniMap(run: run, cell: cell)),
+          Container(
+            decoration: hudBox,
+            padding: const EdgeInsets.all(6),
+            alignment: Alignment.center,
+            child: MiniMap(run: run, cell: cell),
+          ),
           SizedBox(height: l.gap),
           SizedBox(
-            height: math.max(0, l.rightInfoBottom - (l.gap * 2.5 + l.pauseSize + cell * FloorMap.gridSize)),
+            height: math.max(0, l.rightInfoBottom - (l.gap * 2.5 + l.pauseSize + cell * FloorMap.gridSize + 12)),
             child: Container(
               key: const Key('hud_relics'),
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: const Color(0xFF151A2C),
-                border: Border.all(color: const Color(0xFF6B7392), width: 1.5),
-                borderRadius: BorderRadius.circular(4),
-              ),
+              padding: const EdgeInsets.all(7),
+              decoration: hudBox,
               child: ClipRect(
                 child: OverflowBox(
                   alignment: Alignment.topLeft,
@@ -363,11 +397,21 @@ class RightHudPanel extends StatelessWidget {
                     Text('유물', style: TextStyle(color: WickColors.mapTreasure, fontSize: font, height: 1.2)),
                     if (run.relics.isEmpty)
                       Text('없음', style: TextStyle(color: const Color(0xFF8A90A8), fontSize: font * 0.9, height: 1.2)),
+                    // 유물 아이콘(잼민이 04번 시트, 12/20)과 이름
                     for (final r in run.relics)
-                      Text('· ${r.koreanName}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: WickColors.text, fontSize: font * 0.9, height: 1.2)),
+                      Padding(
+                        padding: EdgeInsets.only(top: font * 0.2),
+                        child: Row(children: [
+                          SpriteBox('relic_${r.name}', size: font * 1.8),
+                          SizedBox(width: font * 0.3),
+                          Expanded(
+                            child: Text(r.koreanName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: WickColors.text, fontSize: font * 0.9, height: 1.2)),
+                          ),
+                        ]),
+                      ),
                     // 보스 특성(12/19 시안님 결정): 데모는 1층에서 끝나서 효과는 2층부터예요. 고른 것만 보여 줘요.
                     if (run.traits.isNotEmpty) ...[
                       SizedBox(height: font * 0.4),
