@@ -2,9 +2,9 @@
 //
 // 미리 뽑아 둔 인트로 그림(320x180) 한 장을 화면 가운데에 정수배로 키워 그려요.
 // 오른쪽 위 EN/KO 버튼만 여기서 직접 그려요(그림에서는 뺐어요).
-import 'dart:ui' as ui;
-
 import 'package:material_ui/material_ui.dart';
+
+import '../../infrastructure/intro/intro_frames.dart';
 
 import 'intro_timeline.dart';
 
@@ -42,7 +42,7 @@ class IntroPainter extends CustomPainter {
 
   final double t;
   final bool english;
-  final ui.Image? frame;
+  final IntroFrame? frame;
 
   static final Paint _pix = Paint()
     ..filterQuality = FilterQuality.none
@@ -55,11 +55,8 @@ class IntroPainter extends CustomPainter {
     canvas.save();
     canvas.translate(l.offset.dx, l.offset.dy);
     canvas.scale(l.scale);
-    final img = frame;
-    if (img != null) {
-      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-          const Rect.fromLTWH(0, 0, artW, artH), _pix);
-    }
+    final f = frame;
+    if (f != null) canvas.drawImageRect(f.image, f.src, const Rect.fromLTWH(0, 0, artW, artH), _pix);
     if (t >= IntroTimeline.done - 1.2) _languageButton(canvas);
     canvas.restore();
   }
@@ -83,5 +80,5 @@ class IntroPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(IntroPainter old) => old.t != t || old.english != english || old.frame != frame;
+  bool shouldRepaint(IntroPainter old) => old.t != t || old.english != english || old.frame?.src != frame?.src || old.frame?.image != frame?.image;
 }

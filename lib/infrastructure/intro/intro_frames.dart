@@ -1,24 +1,35 @@
 // infrastructure 계층: 인트로 그림(프레임) 불러오기
 //
-// assets/intro/ko/, assets/intro/en/ 에 있는 f000.png ~ f152.png를 읽어 둬요.
-// 그림이 아직 안 읽혔으면(테스트 중이거나 불러오는 중) 그 칸은 null이고, 화면은 검게 보여요.
+// assets/intro/intro_ko.png, intro_en.png: 잼민이 인트로 HTML을 15프레임/초로 뽑은 153장을
+// 13칸 x 12줄로 묶은 한 장짜리 그림이에요(tool/art/pack_intro_atlas.py). 한 칸은 320x180이에요.
+// 그림이 아직 안 읽혔으면 null이고, 화면은 검게 보여요.
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart' show rootBundle;
 
+/// 묶음 그림 [image] 안의 한 칸 [src]
+class IntroFrame {
+  const IntroFrame(this.image, this.src);
+  final ui.Image image;
+  final ui.Rect src;
+}
+
 class IntroFrames {
-  IntroFrames._(this.language, this.count) : _frames = List<ui.Image?>.filled(count, null);
+  IntroFrames._(this.language, this.count);
+
+  static const int cols = 13;
+  static const double frameW = 320, frameH = 180;
 
   final String language; // 'ko' 또는 'en'
   final int count;
-  final List<ui.Image?> _frames;
+  ui.Image? _atlas;
 
-  /// 모든 그림을 다 읽으면 끝나요(테스트·미리 읽기용).
+  /// 그림을 다 읽으면 끝나요(테스트·미리 읽기용).
   late final Future<void> ready;
 
   static final Map<String, IntroFrames> _cache = {};
 
-  /// [language] 그림 모음. 처음 부르면 뒤에서 차례로 읽기 시작해요.
+  /// [language] 그림 모음. 처음 부르면 뒤에서 읽기 시작해요.
   static IntroFrames of(String language, int count, {void Function()? onLoaded}) {
     final existing = _cache[language];
     if (existing != null) return existing;
@@ -28,24 +39,21 @@ class IntroFrames {
   }
 
   Future<void> _load(void Function()? onLoaded) async {
-    for (var i = 0; i < count; i++) {
-      try {
-        final data = await rootBundle.load('assets/intro/$language/f${i.toString().padLeft(3, '0')}.png');
-        final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-        _frames[i] = (await codec.getNextFrame()).image;
-        onLoaded?.call();
-      } catch (_) {
-        // 한 장이 없어도 인트로는 돌아가요(그 장면만 검게 보여요).
-      }
+    try {
+      final data = await rootBundle.load('assets/intro/intro_$language.png');
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+      _atlas = (await codec.getNextFrame()).image;
+      onLoaded?.call();
+    } catch (_) {
+      // 그림이 없어도 인트로는 돌아가요(화면이 검게 보여요).
     }
   }
 
-  /// [i]번 그림. 아직 안 읽혔으면 가장 가까운 앞 그림을 줘요.
-  ui.Image? operator [](int i) {
-    for (var k = i; k >= 0; k--) {
-      final img = _frames[k.clamp(0, count - 1)];
-      if (img != null) return img;
-    }
-    return null;
+  /// [i]번 그림
+  IntroFrame? operator [](int i) {
+    final a = _atlas;
+    if (a == null) return null;
+    final k = i.clamp(0, count - 1);
+    return IntroFrame(a, ui.Rect.fromLTWH((k % cols) * frameW, (k ~/ cols) * frameH, frameW, frameH));
   }
 }
