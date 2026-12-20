@@ -1,7 +1,7 @@
 // presentation 계층: 올빼미 상점 카운터 피규어 2개의 임시 그림
 //
 // 정식 도트 스프라이트가 나오기 전까지 도형으로 그려요.
-// 참고 그림: 그래픽 폴더 09_NPC_상인/02_부엉이상인_오마주피규어2종_램프최종.png 아래 줄.
+// 참고 그림: 그래픽 폴더 09_NPC_상인/02_올빼미상인_오마주피규어2종_램프최종.png 아래 줄.
 import 'package:flutter/widgets.dart';
 
 import '../../domain/game/owl_figurine.dart';
