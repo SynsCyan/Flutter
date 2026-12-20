@@ -5,7 +5,7 @@
   - 문: 위·아래·왼쪽·오른쪽 x 닫힘·열림
   - 위쪽 벽 장식: 촛불 벽감, 사슬, 횃불, 깃발, 해골 벽감
   - 바닥 칸 5장(보통 둘, 금 간 것, 부서진 것, 이끼 낀 것)
-목업 1344x756 전체를 같은 비율(위 벽 높이 290 -> 48픽셀)로 줄여요.
+목업 1344x756 전체를 같은 비율(S = 48/290)로 줄여요. 위 벽은 벽돌 세 줄을 빼서 32픽셀이에요.
 오른쪽 아래 잼민이 별 표시는 왼쪽 아래 모서리를 뒤집어 덮어서 지워요.
 위 문 열림은 07 시트(doors_top.png) 둘째 칸을 같은 크기로 잘라 써요.
 아래 문 닫힘은 목업에 없어서, 열린 아래 문 위에 쇠창살을 그려 넣어요.
@@ -23,6 +23,40 @@ S = 48 / 290  # 위 벽(테두리 포함) 290픽셀 -> 48픽셀
 
 mock = Image.open(os.path.join(IN, "frame_mockup.png")).convert("RGBA")
 top_sheet = Image.open(os.path.join(IN, "doors_top.png")).convert("RGBA")
+
+# 위쪽 벽이 너무 두껍다는 후기(12/20 오후)로, 위 벽 벽돌 세 줄(y 93~191, 줄눈에서 줄눈까지)을 빼서
+# 위 테두리를 48 -> 32픽셀로 줄여요. 위쪽 조각은 이 짧은 그림에서 잘라요.
+CUT0, CUT1 = 93, 191
+short = Image.new("RGBA", (mock.width, mock.height - (CUT1 - CUT0)))
+short.paste(mock.crop((0, 0, mock.width, CUT0)), (0, 0))
+short.paste(mock.crop((0, CUT1, mock.width, mock.height)), (0, CUT0))
+TOP_H = 292 - (CUT1 - CUT0)  # 짧은 그림에서 위 벽이 끝나는 곳(194)
+
+
+def magenta_clear(im):
+    """07 시트처럼 분홍 배경이 있는 그림은 분홍을 투명하게 해요."""
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if r > 110 and b > 110 and r - g > 55 and b - g > 55:
+                px[x, y] = (0, 0, 0, 0)
+    return im
+
+
+def mirror_v(im):
+    """조각과 위아래 뒤집은 조각을 이어 붙여서, 이어 붙여도 끊긴 자리가 안 보이게 해요."""
+    out = Image.new("RGBA", (im.width, im.height * 2))
+    out.paste(im, (0, 0))
+    out.paste(im.transpose(Image.FLIP_TOP_BOTTOM), (0, im.height))
+    return out
+
+
+def mirror_h(im):
+    out = Image.new("RGBA", (im.width * 2, im.height))
+    out.paste(im, (0, 0))
+    out.paste(im.transpose(Image.FLIP_LEFT_RIGHT), (im.width, 0))
+    return out
 
 
 def cut(src, box, size=None):
@@ -50,22 +84,33 @@ def mirror(im):
     return im.transpose(Image.FLIP_LEFT_RIGHT)
 
 
-# 모서리와 이어 붙이는 벽 조각
-save(cut(mock, (0, 0, 165, 290)), "frame_tl")
-save(cut(mock, (1180, 0, 1344, 290)), "frame_tr")
+# 모서리와 이어 붙이는 벽 조각 (위쪽은 짧은 그림에서)
+tr = cut(short, (1180, 0, 1344, TOP_H))
+save(mirror(tr), "frame_tl")  # 왼쪽 위 모서리는 거미줄이 걸쳐 잘리므로 오른쪽 위를 뒤집어 쓰고, 거미줄은 따로 얹어요
+save(tr.copy(), "frame_tr")
 bl = cut(mock, (0, 632, 165, 756))
 save(bl.copy(), "frame_bl")
 save(mirror(bl), "frame_br")  # 별 표시가 있는 오른쪽 아래 대신 왼쪽 아래를 뒤집어요
-save(cut(mock, (425, 0, 505, 290)), "frame_top")
+save(mirror_h(cut(short, (425, 0, 505, TOP_H))), "frame_top")
 save(cut(mock, (180, 632, 560, 756)), "frame_bottom")
-left = cut(mock, (0, 540, 165, 625))
-save(left.copy(), "frame_left")
-save(mirror(left), "frame_right")
+# 옆벽은 조각을 그냥 이으면 끊겨 보였어요(12/20 오후). 바깥 큰 돌 기둥(x 0~60)과 안쪽 잔돌 띠(x 60~165)를
+# 따로 잘라요. 큰 돌은 줄눈에서 줄눈까지 한 덩이(y 449~529)를, 잔돌 띠는 문 기둥이 없는 곳(y 562~626)을
+# 위아래 뒤집은 조각과 짝지어서, 이어 붙여도 끊긴 자리가 안 보여요.
+outer = cut(mock, (0, 449, 60, 529))
+inner = mirror_v(cut(mock, (60, 562, 165, 626)))
+save(outer.copy(), "frame_left_outer")
+save(inner.copy(), "frame_left_inner")
+save(mirror(outer), "frame_right_outer")
+save(mirror(inner), "frame_right_inner")
+save(cut(mock, (62, 62, 215, 228), (24, 26)), "wall_cobweb")
 
 # 문
-top_closed = cut(mock, (575, 80, 770, 292))
+# 위 문: 위 테두리가 얇아져서 0.8배로 줄여요. 열린 문은 07 시트에서 분홍을 지우고 아래 분홍 줄을 빼서 잘라요.
+dw, dh = round(195 * S * 0.8), round(212 * S * 0.8)
+top_closed = cut(mock, (575, 80, 770, 292), (dw, dh))
 save(top_closed.copy(), "door_up_closed")
-save(top_sheet.crop((405, 136, 600, 348)).resize(top_closed.size, Image.BOX), "door_up_open")
+opened = magenta_clear(top_sheet.crop((405, 136, 600, 344)))
+save(opened.resize((dw, dh), Image.BOX), "door_up_open")
 bottom_open = cut(mock, (570, 628, 775, 735))
 save(bottom_open.copy(), "door_down_open")
 bars = bottom_open.copy()
@@ -82,11 +127,12 @@ save(mirror(right_closed), "door_left_closed")
 save(right_closed.copy(), "door_right_closed")
 save(mirror(left_open), "door_right_open")
 
-# 위쪽 벽 장식
-for box, name in (((200, 118, 305, 238), "wall_candle_niche"), ((375, 55, 420, 228), "wall_chain"),
-                  ((505, 78, 570, 240), "wall_torch"), ((900, 125, 975, 228), "wall_banner"),
-                  ((1040, 118, 1145, 238), "wall_skull_niche")):
-    save(cut(mock, box), name)
+# 위쪽 벽 장식: 짧아진 위 벽(벽돌 면 높이 약 22픽셀)에 들어가게 높이를 맞춰요.
+for box, name, h in (((200, 118, 305, 238), "wall_candle_niche", 18), ((375, 55, 420, 228), "wall_chain", 20),
+                     ((505, 78, 570, 240), "wall_torch", 20), ((900, 125, 975, 228), "wall_banner", 16),
+                     ((1040, 118, 1145, 238), "wall_skull_niche", 18)):
+    w = max(1, round((box[2] - box[0]) * h / (box[3] - box[1])))
+    save(mock.crop(box).resize((w, h), Image.BOX), name)
 # 바닥: 목업 바닥은 84픽셀 석판이 바둑판처럼 깔려 있어요(줄눈 x=165+84i, y=294+84j).
 # 석판 하나를 16x16 바닥 칸 하나로 줄여요. 왼쪽·위 줄눈이 들어가서 이어 붙이면 바둑판이 돼요(12/20).
 for (i, j), name in (((1, 0), "floor_0"), ((3, 0), "floor_1"), ((4, 0), "floor_cracked"),

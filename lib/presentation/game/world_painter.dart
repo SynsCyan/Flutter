@@ -24,7 +24,7 @@ class WorldPainter {
 
   /// 방이 화면보다 작으면 가운데에, 크면(보스방) 주인공을 따라가요.
   /// 테두리 위쪽이 더 두꺼워서 방을 아래로 내리는 양(픽셀).
-  static const double frameShiftY = 13;
+  static const double frameShiftY = 6;
 
   static Vec cameraOffset(FloorRun run) {
     double axis(double roomPx, double screenPx, double playerPx) {
@@ -33,7 +33,7 @@ class WorldPainter {
     }
 
     final l = run.layout;
-    // 테두리는 방 위로 32픽셀, 아래로 5픽셀 나와요. 위아래가 고르게 보이게 방을 13픽셀 내려요.
+    // 테두리는 방 위로 16픽셀, 아래로 5픽셀 나와요. 위아래가 고르게 보이게 방을 6픽셀 내려요.
     final fitsY = l.pixelHeight <= screenHeight;
     return Vec(
       axis(l.pixelWidth, screenWidth, run.player.pos.x),
@@ -226,18 +226,21 @@ class WorldPainter {
   }
 
   /// 방 둘레 테두리(잼민이 통합 목업을 자른 그림, tool/art/slice_frame.py)를 그려요(12/20).
-  /// 바닥 둘레 한 칸(벽 칸)을 덮고 바깥으로 나와요: 위 48, 옆 27, 아래 21픽셀.
+  /// 바닥 둘레 한 칸(벽 칸)을 덮고 바깥으로 나와요: 위 32, 옆 27, 아래 21픽셀(12/20 오후 위 벽을 줄임).
   /// 그 위에 문(닫힘·열림)과 위쪽 벽 장식을 얹어요. 어두운 방은 횃불을 걸지 않아요.
   static void _frame(Canvas canvas, FloorRun run) {
     final l = run.layout;
     final w = l.pixelWidth, h = l.pixelHeight;
     const t = tileSize;
-    _strip(canvas, 'frame_top', t, w - t, -32);
+    _strip(canvas, 'frame_top', t, w - t, -16);
     _strip(canvas, 'frame_bottom', t, w - t, h - t);
-    _strip(canvas, 'frame_left', t, h - t, -11, vertical: true);
-    _strip(canvas, 'frame_right', t, h - t, w - t, vertical: true);
-    _at(canvas, 'frame_tl', -11, -32);
-    _at(canvas, 'frame_tr', w - t, -32);
+    // 옆벽: 바깥 큰 돌 기둥(10픽셀)과 안쪽 잔돌 띠(17픽셀)를 따로 이어 붙여요.
+    _strip(canvas, 'frame_left_outer', t, h - t, -11, vertical: true);
+    _strip(canvas, 'frame_left_inner', t, h - t, -1, vertical: true);
+    _strip(canvas, 'frame_right_inner', t, h - t, w - t, vertical: true);
+    _strip(canvas, 'frame_right_outer', t, h - t, w + 1, vertical: true);
+    _at(canvas, 'frame_tl', -11, -16);
+    _at(canvas, 'frame_tr', w - t, -16);
     _at(canvas, 'frame_bl', -11, h - t);
     _at(canvas, 'frame_br', w - t, h - t);
 
@@ -251,31 +254,33 @@ class WorldPainter {
     }
 
     if (doorX != null && !dark) {
-      deco('wall_torch', doorX - 27, -19);
-      deco('wall_torch', doorX + 27, -19);
+      deco('wall_torch', doorX - 22, -6);
+      deco('wall_torch', doorX + 22, -6);
     }
     for (var cx = 2.5 * t; cx < w - 2.5 * t; cx += 2 * t) {
       if (doorX != null && (cx - doorX).abs() < 3 * t) continue;
       switch (_hash(cx.toInt(), l.width) % 7) {
         case 0 when !dark:
-          deco('wall_torch', cx, -19);
+          deco('wall_torch', cx, -6);
         case 1:
-          deco('wall_banner', cx, -11);
+          deco('wall_banner', cx, -5);
         case 2:
-          deco('wall_chain', cx, -23);
+          deco('wall_chain', cx, -7);
         case 3:
-          deco(dark ? 'wall_skull_niche' : 'wall_candle_niche', cx, -13);
+          deco(dark ? 'wall_skull_niche' : 'wall_candle_niche', cx, -5);
         default:
           break;
       }
     }
+
+    _at(canvas, 'wall_cobweb', -1, -6); // 왼쪽 위 구석 거미줄
 
     final st = run.doorsOpen ? 'open' : 'closed';
     for (final e in l.doorTiles.entries) {
       final cx = (e.value.x + 0.5) * t, cy = (e.value.y + 0.5) * t;
       switch (e.key) {
         case Dir.up:
-          deco('door_up_$st', cx, t - 35);
+          deco('door_up_$st', cx, t - 28);
         case Dir.down:
           deco('door_down_$st', cx, h - t - 1);
         case Dir.left:
