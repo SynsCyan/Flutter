@@ -55,7 +55,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     final box = find.byKey(const Key('lobby_touch_area'));
     final l = LobbyLayout(tester.getSize(box));
-    final gate = lobbyHotspots.firstWhere((h) => h.id == 'gate').pxAnchor - const Offset(0, 40);
+    final gate = LobbyGate.center;
     for (var i = 0; i < 2; i++) {
       await tester.tapAt(l.toScreen(gate));
       await tester.pump(const Duration(milliseconds: 50));

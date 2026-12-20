@@ -29,27 +29,21 @@ Future<void> tapArt(WidgetTester tester, Offset art) async {
   await wait(tester, 100);
 }
 
-/// 누를 곳의 가운데(모양 꼭짓점 평균)
-Offset center(String id) {
-  final pts = lobbyHotspots.firstWhere((h) => h.id == id).pxPoly;
-  var sum = Offset.zero;
-  for (final p in pts) {
-    sum += p;
-  }
-  return sum / pts.length.toDouble();
-}
+/// 캐릭터 그림의 가운데
+Offset center(String id) => id == 'gate' ? LobbyGate.center : lobbySprite(id).rect.center;
 
 void main() {
-  testWidgets('한 번 누르면 이름표가 뜨고, 빈 곳을 누르면 사라져요', (tester) async {
+  testWidgets('캐릭터를 한 번 누르면 정보 카드가 뜨고, 빈 곳을 누르면 사라져요', (tester) async {
     await openMain(tester);
     await tapArt(tester, center('fox'));
-    expect(find.byKey(const Key('lobby_label_fox')), findsOneWidget);
-    expect(find.text('붉은 여우 · 화염 마법사'), findsOneWidget);
+    expect(find.byKey(const Key('lobby_card')), findsOneWidget);
+    expect(find.text('엠버'), findsOneWidget);
+    expect(find.text('화염 마법사'), findsOneWidget);
     await tapArt(tester, const Offset(640, 60));
-    expect(find.byKey(const Key('lobby_label_fox')), findsNothing);
+    expect(find.byKey(const Key('lobby_card')), findsNothing);
   });
 
-  testWidgets('여우를 두 번 누르면 "곧 만나요" 안내가 떠요', (tester) async {
+  testWidgets('엠버를 두 번 누르면 "다음 업데이트에서 만나요" 안내가 떠요', (tester) async {
     await openMain(tester);
     await tapArt(tester, center('fox'));
     await tapArt(tester, center('fox'));
@@ -58,10 +52,11 @@ void main() {
     expect(find.byKey(const Key('lobby_toast')), findsNothing);
   });
 
-  testWidgets('까마귀를 두 번 누르면 까마귀 상인으로 가고, 닫기를 누르면 메인으로 와요', (tester) async {
+  testWidgets('오닉스(까마귀)를 누르고 "상점 열기"를 누르면 까마귀 상인으로 가고, 닫기를 누르면 메인으로 와요', (tester) async {
     await openMain(tester);
     await tapArt(tester, center('raven'));
-    await tapArt(tester, center('raven'));
+    expect(find.text('오닉스'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('lobby_action')));
     await wait(tester);
     expect(find.byType(RavenMerchantPage), findsOneWidget);
     await tester.tap(find.byKey(const Key('shop_close'))); // 닫기(X)
@@ -84,9 +79,10 @@ void main() {
     expect(find.byType(MainPage), findsNothing);
   });
 
-  testWidgets('가운데 철문을 두 번 누르면 문이 열리고 1층 게임으로 들어가요', (tester) async {
+  testWidgets('철문을 한 번 누르면 살짝 열리고, 한 번 더 누르면 1층 게임으로 들어가요', (tester) async {
     await openMain(tester);
     await tapArt(tester, center('gate'));
+    expect(find.text('문 활짝 열고 게임 시작 ▶'), findsOneWidget);
     await tapArt(tester, center('gate'));
     for (var i = 0; i < 50; i++) {
       await tester.pump(const Duration(milliseconds: 50));

@@ -1,7 +1,8 @@
 // presentation 계층: 인트로 그리기
 //
-// 잼민이 새 인트로(wick_intro_원본기반.html)의 render()를 옮겼어요. 그림 좌표는 1280x720이에요.
-// 1) 타이틀 그림 + 위쪽 촛불·들고 있는 등불이 숨 쉬듯 빛나요
+// 잼민이 최종 인트로(wick_intro_최종_사운드포함.html, 12/20 밤)의 render()를 옮겼어요. 그림 좌표는 1280x720이에요.
+// 1) 글자 지운 배경 + 들고 있는 등불이 숨 쉬듯 빛나요(막이 걷히기 시작하면)
+//    그 위에 320x180 제목 판(intro_title_layer.dart)을 4배로 늘려 덮어요(문 쪽으로 다가가도 판은 그대로)
 // 2) 시작하면: 철문 안에 빛이 새고 쇠창살이 갈라지며, 화면이 문 쪽으로 다가가요
 // 3) 마지막에 바둑판 무늬로 검게 덮여요
 import 'dart:math' as math;
@@ -9,6 +10,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'intro_glyphs.dart';
 import 'intro_timeline.dart';
 
 const double artW = 1280;
@@ -29,7 +31,7 @@ class IntroLayout {
 }
 
 class IntroPainter extends CustomPainter {
-  IntroPainter({required this.t, required this.progress, required this.image});
+  IntroPainter({required this.t, required this.progress, required this.image, this.layer, this.lanternOn = true});
 
   /// 화면이 열린 뒤 흐른 시간(빛이 숨 쉬는 데 써요)
   final double t;
@@ -37,6 +39,12 @@ class IntroPainter extends CustomPainter {
   /// 시작을 누른 뒤 흐른 시간. 아직 안 눌렀으면 0이에요.
   final double progress;
   final ui.Image? image;
+
+  /// 320x180 제목 판(막·제목·버튼). 아직 없으면 null
+  final ui.Image? layer;
+
+  /// 등불 빛(막이 걷히기 시작한 뒤부터 켜요)
+  final bool lanternOn;
 
   static final Paint _pix = Paint()
     ..filterQuality = FilterQuality.none
@@ -72,21 +80,39 @@ class IntroPainter extends CustomPainter {
       canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
           const Rect.fromLTWH(0, 0, artW, artH), _pix);
     }
-    _glows(canvas);
+    if (lanternOn) _glows(canvas);
     if (open > 0) _gateLight(canvas, open);
     canvas.restore();
+    final lay = layer;
+    if (lay != null) {
+      canvas.drawImageRect(lay, Rect.fromLTWH(0, 0, lay.width.toDouble(), lay.height.toDouble()),
+          const Rect.fromLTWH(0, 0, artW, artH), _pix);
+    }
 
     final d = IntroTimeline.dither(progress);
     if (d > 0) _dither(canvas, d);
     canvas.restore();
   }
 
+  /// 들고 있는 등불 유리(잼민이가 잰 자리)에서 퍼지는 부드러운 빛
   void _glows(Canvas c) {
-    final plus = Paint()..blendMode = BlendMode.plus;
-    final f = 0.5 + 0.5 * math.sin(t * 7.5);
-    c.drawCircle(const Offset(346, 102), 26 + f * 6, plus..color = Color.fromRGBO(255, 210, 100, 0.14 + f * 0.12));
-    final lp = 0.5 + 0.5 * math.sin(t * 3.8);
-    c.drawCircle(const Offset(431, 538), 42 + lp * 10, plus..color = Color.fromRGBO(255, 199, 90, 0.10 + lp * 0.08));
+    final f = 0.5 + 0.5 * math.sin(t * 4.8) * 0.65 + math.cos(t * 11.2) * 0.15;
+    final at = Offset(introLantern['retriever']!.$1, introLantern['retriever']!.$2);
+    final r = 52 + f * 8, a = 0.20 + f * 0.12;
+    c.drawCircle(
+        at,
+        r,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = RadialGradient(colors: [
+            Color.fromRGBO(255, 200, 90, a),
+            Color.fromRGBO(255, 180, 70, a * 0.4),
+            const Color.fromRGBO(255, 170, 60, 0),
+          ], stops: const [
+            0,
+            0.45,
+            1
+          ]).createShader(Rect.fromCircle(center: at, radius: r)));
   }
 
   void _gateLight(Canvas c, double open) {
@@ -135,5 +161,6 @@ class IntroPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(IntroPainter old) => old.t != t || old.progress != progress || old.image != image;
+  bool shouldRepaint(IntroPainter old) =>
+      old.t != t || old.progress != progress || old.image != image || old.layer != layer;
 }

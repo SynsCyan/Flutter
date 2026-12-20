@@ -1,8 +1,8 @@
 // presentation 계층: 메인 화면(로비) 그리기
 //
-// 잼민이 로비 HTML의 render()를 그대로 옮겼어요. 그림 좌표는 1280x720이고, 화면에 맞춰 줄여 그려요.
-// 1) 로비 그림  2) 가운데 철문(닫힘·열림)  3) 별·모닥불·불티·등불·까마귀 구슬
-// 4) 고른 곳은 어둡게 깐 뒤 테두리 빛과 함께 살짝 키워 다시 그려요  5) 입장할 때 바둑판 무늬로 검게 덮어요
+// 12/20 밤 잼민이 최종 로비 HTML의 render()를 옮겼어요. 그림 좌표는 1280x720이고, 화면에 맞춰 줄여 그려요.
+// 순서: 배경 → 별 → 철문(닫힘·살짝·활짝) → 안개 → 모닥불 빛·불티 → 캐릭터(둘레 빛) → 반딧불이 → 확정 반짝이
+//       → 문이 열릴수록 어두워지는 가장자리 → 들어갈 때 검게 덮기
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +11,7 @@ import '../../infrastructure/lobby/lobby_art.dart';
 import 'lobby_hotspots.dart';
 import 'lobby_scene.dart';
 
-/// 화면 크기에 맞춰 로비 그림(1280x720)을 얼마나 줄이고 어디에 둘지(가운데, 비율 유지)
+/// 그림(1280x720)을 화면 가운데에 비율 그대로 맞춰요.
 class LobbyLayout {
   LobbyLayout(Size size) {
     scale = math.min(size.width / lobbyW, size.height / lobbyH);
@@ -23,10 +23,6 @@ class LobbyLayout {
   Offset toScreen(Offset art) => offset + art * scale;
 }
 
-/// 그림에 그려진 홈·톱니바퀴 버튼 자리
-const Rect lobbyHomeButton = Rect.fromLTWH(22, 22, 76, 74);
-const Rect lobbySettingButton = Rect.fromLTWH(1182, 22, 76, 74);
-
 class LobbyPainter extends CustomPainter {
   LobbyPainter(this.scene, this.art);
   final LobbyScene scene;
@@ -36,319 +32,332 @@ class LobbyPainter extends CustomPainter {
     ..filterQuality = FilterQuality.none
     ..isAntiAlias = false;
 
-  // 가운데 아치 문 자리(1280x720 기준)
-  static const double _leftX = 534, _rightX = 746, _midX = 640, _springY = 248, _peakY = 148;
-  static const double _bottomY = 386, _floorY = 394;
+  static const _gold = Color(0xFFFFC75A), _goldSoft = Color(0xFFFFF6D2);
+  static const _iron0 = Color(0xFF0B0A18), _iron1 = Color(0xFF28263F), _iron2 = Color(0xFF413F5F);
 
-  static double _snap(double v) => (v / 4).roundToDouble() * 4;
+  // 별 28개(HTML과 같은 자리 계산)
+  static final List<(double, double, double, double, double, Color)> _stars = [
+    for (var i = 0; i < 28; i++)
+      (
+        24.0 + (i * 97) % (lobbyW - 48),
+        18.0 + (i * 53) % 124,
+        i * 0.77,
+        0.7 + (i % 5) * 0.28,
+        i % 6 == 0 ? 3.0 : 2.0,
+        i % 4 == 0 ? const Color(0xFFCFD3FF) : const Color(0xFFFFF8DC),
+      )
+  ];
+
+  static const List<(double, double, double, double, double, double, Color)> _fireflies = [
+    (175, 455, 38, 22, 0.42, 0.1, Color(0xFFFFC75A)),
+    (365, 490, 42, 18, 0.36, 1.8, Color(0xFFFFE596)),
+    (715, 475, 34, 24, 0.48, 3.1, Color(0xFF7FE8D8)),
+    (1120, 440, 40, 20, 0.33, 4.5, Color(0xFF5CE1E6)),
+    (880, 430, 36, 18, 0.39, 5.7, Color(0xFFFFC75A)),
+  ];
+
+  static const List<(double, double, double, double, double, Color)> _orbSparkles = [
+    (-0.9, 24, 0.0, 0.72, 3, Color(0xFF5CE1E6)),
+    (0.4, 31, 0.25, 0.61, 4, Color(0xFFCFD3FF)),
+    (-2.2, 28, 0.52, 0.85, 3, Color(0xFF7FE8D8)),
+    (1.7, 22, 0.76, 0.67, 3, Color(0xFFE2FEFF)),
+    (-1.5, 37, 0.14, 0.54, 4, Color(0xFF7FE8D8)),
+    (2.7, 29, 0.39, 0.78, 3, Color(0xFF5CE1E6)),
+    (-0.2, 19, 0.66, 0.92, 3, Color(0xFFFFFFFF)),
+    (0.9, 35, 0.89, 0.58, 3, Color(0xFFCFD3FF)),
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF05050D));
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF05040A));
     final l = LobbyLayout(size);
     canvas.save();
     canvas.translate(l.offset.dx, l.offset.dy);
     canvas.scale(l.scale);
     canvas.clipRect(const Rect.fromLTWH(0, 0, lobbyW, lobbyH));
-    final t = scene.t;
-    _base(canvas);
-    _idleBob(canvas, t);
-    _gateOverlay(canvas, t);
-    _ambient(canvas, t);
-    var focus = 0.0;
-    for (final s in scene.springs.values) {
-      focus = math.max(focus, s.alpha);
-    }
-    if (focus > 0.01) {
-      canvas.drawRect(const Rect.fromLTWH(0, 0, lobbyW, lobbyH),
-          Paint()..color = Color.fromRGBO(9, 7, 18, focus * 0.46));
-    }
-    for (final h in lobbyHotspots.reversed) {
-      _popped(canvas, h, scene.springs[h.id]!, t);
-    }
-    if (scene.dither > 0) _dither(canvas, scene.dither);
+    _scene(canvas);
     canvas.restore();
   }
 
-  // 캐릭터 넷은 고르지 않았을 때 1픽셀씩 숨 쉬듯 위아래로 움직여요(잼민이 새 로비와 같게).
-  static const _bobPhase = {'fox': 0.0, 'retriever': 1.4, 'cat': 2.7, 'bear': 4.1};
-
-  void _idleBob(Canvas c, double t) {
-    final a = art;
-    if (a == null) return;
-    for (final e in _bobPhase.entries) {
-      if (e.key == scene.selectedId) continue;
-      final bob = (math.sin(t * 2.2 + e.value) * 1.0).roundToDouble();
-      final img = a.layers[e.key];
-      if (bob == 0 || img == null) continue;
-      final at = lobbyHotspots.firstWhere((h) => h.id == e.key).layer;
-      c.drawImage(img, at + Offset(0, bob), _pix);
+  void _scene(Canvas canvas) {
+    final s = scene, t = s.t;
+    canvas.save();
+    final z = s.zoom;
+    if (z > 1.001) {
+      const focusY = (LobbyGate.peakY + LobbyGate.botY) * 0.52;
+      canvas.translate(LobbyGate.mid, focusY);
+      canvas.scale(z);
+      canvas.translate(-LobbyGate.mid, -focusY);
     }
-  }
-
-  void _base(Canvas canvas) {
-    final img = art?.background;
-    if (img == null) return;
-    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-        const Rect.fromLTWH(0, 0, lobbyW, lobbyH), _pix);
-  }
-
-  void _fill(Canvas c, double x, double y, double w, double h, Color col) =>
-      c.drawRect(Rect.fromLTWH(x, y, w, h), Paint()..color = col);
-
-  // ── 별·모닥불·불티·등불·구슬 ──
-  static const _stars = [
-    (346.0, 40.0, true, 0.2), (162.0, 68.0, false, 1.1), (244.0, 112.0, false, 2.4), (465.0, 78.0, false, 0.7),
-    (545.0, 52.0, false, 3.1), (735.0, 64.0, false, 1.8), (798.0, 118.0, false, 2.9), (966.0, 58.0, false, 0.4),
-    (1018.0, 98.0, false, 1.5), (1095.0, 72.0, false, 3.8),
-  ];
-  static const _lanterns = [(494.0, 282.0, 42.0), (785.0, 282.0, 42.0), (564.0, 534.0, 34.0), (828.0, 551.0, 34.0), (1001.0, 392.0, 38.0)];
-
-  void _ambient(Canvas c, double t) {
-    for (final (x, y, big, phase) in _stars) {
-      final tw = 0.5 + 0.5 * math.sin(t * 2.1 + phase);
-      if (tw < 0.35) continue;
-      final a = tw > 0.8 ? 0.92 : (tw > 0.55 ? 0.58 : 0.28);
-      final sx = _snap(x), sy = _snap(y);
-      _fill(c, sx, sy, 4, 4, Color.fromRGBO(255, 246, 210, a));
-      if (big && tw > 0.62) {
-        final col = Color.fromRGBO(255, 246, 210, a * 0.6);
-        _fill(c, sx - 4, sy, 4, 4, col);
-        _fill(c, sx + 4, sy, 4, 4, col);
-        _fill(c, sx, sy - 4, 4, 4, col);
-        _fill(c, sx, sy + 4, 4, 4, col);
-      }
-    }
-    final pulse = ((0.5 + 0.5 * math.sin(t * 4.2) + 0.25 * math.sin(t * 9.7)) * 2).roundToDouble() / 2;
-    final ringA = 0.045 + pulse * 0.04;
-    for (final (rx, ry, a) in [
-      (196 + pulse * 14, 72 + pulse * 6, ringA * 0.55),
-      (136 + pulse * 10, 50 + pulse * 4, ringA * 0.85),
-      (86 + pulse * 6, 32 + pulse * 3, ringA * 1.15),
-    ]) {
-      c.drawOval(Rect.fromCenter(center: const Offset(640, 598), width: rx * 2, height: ry * 2),
-          Paint()
-            ..color = Color.fromRGBO(255, 185, 72, a)
-            ..blendMode = BlendMode.plus);
-    }
-    final f1 = math.sin(t * 11.5), f2 = math.cos(t * 15.2), f3 = math.sin(t * 8.3);
-    for (final (x, y, w, h, col) in [
-      (624.0, 552 + f1 * 4, 12.0, 20.0, const Color.fromRGBO(255, 148, 41, 0.52)),
-      (644.0, 544 + f2 * 6, 12.0, 24.0, const Color.fromRGBO(255, 148, 41, 0.48)),
-      (634.0, 530 + f3 * 6, 10.0, 22.0, const Color.fromRGBO(255, 199, 90, 0.62)),
-      (638 + f1 * 4, 506 + f2 * 8, 8.0, 12.0, const Color.fromRGBO(255, 168, 56, 0.68)),
-      (628 + f3 * 4, 518 + f1 * 6, 6.0, 8.0, const Color.fromRGBO(255, 224, 125, 0.65)),
-      (628.0, 560.0, 24.0, 20.0, Color.fromRGBO(255, 246, 210, 0.20 + pulse * 0.14)),
-    ]) {
-      _fill(c, _snap(x), _snap(y), w, h, col);
-    }
-    for (final e in scene.embers) {
-      final p = e.life / e.maxLife;
-      final ex = e.x + math.sin(t * e.swayFreq + e.phase) * e.swayAmp;
-      final sz = p > 0.7 ? 2.0 : e.size;
-      final a = p < 0.2 ? p / 0.2 : 1 - (p - 0.2) / 0.8;
-      _fill(c, _snap(ex), _snap(e.y), sz, sz,
-          p > 0.55 ? Color.fromRGBO(255, 130, 50, a * 0.9) : Color.fromRGBO(255, 235, 165, a * 0.95));
-    }
-    var i = 0;
-    for (final (x, y, r) in _lanterns) {
-      final lp = 0.5 + 0.5 * math.sin(t * 2.8 + i++ * 1.4);
-      final a = 0.08 + lp * 0.07;
-      c.drawRect(Rect.fromLTWH(_snap(x - r * 0.5), _snap(y - r * 0.5), _snap(r), _snap(r)),
-          Paint()
-            ..color = Color.fromRGBO(255, 199, 90, a * 0.7)
-            ..blendMode = BlendMode.plus);
-      c.drawRect(Rect.fromLTWH(_snap(x - 10), _snap(y - 10), 20, 20),
-          Paint()
-            ..color = Color.fromRGBO(255, 240, 175, a)
-            ..blendMode = BlendMode.plus);
-    }
-    _orb(c, t, 1);
-    for (final w in scene.wisps) {
-      final wy = w.y - w.life * 44;
-      final wx = w.x + math.sin(t * 2.4 + w.phase) * 7;
-      _fill(c, _snap(wx), _snap(wy), w.size, w.size, Color.fromRGBO(92, 225, 230, (1 - w.life) * 0.8));
-    }
-  }
-
-  void _orb(Canvas c, double t, double k) {
-    final op = 0.5 + 0.5 * math.sin(t * 3.1);
-    c.drawCircle(LobbyScene.orb, (32 + op * 12) * k,
-        Paint()
-          ..color = Color.fromRGBO(92, 225, 230, 0.14 + op * 0.14)
-          ..blendMode = BlendMode.plus);
-    c.drawCircle(LobbyScene.orb, (18 + op * 6) * k,
-        Paint()
-          ..color = Color.fromRGBO(226, 254, 255, 0.18 + op * 0.16)
-          ..blendMode = BlendMode.plus);
-  }
-
-  // ── 가운데 철문 ──
-  static double _archY(double x) {
-    const rx = (_rightX - _leftX) / 2, ry = _springY - _peakY;
-    final dx = (x - _midX) / rx;
-    if (dx.abs() >= 1) return _springY;
-    return _springY - ry * math.sqrt(math.max(0, 1 - dx * dx));
-  }
-
-  static Path _doorway() {
-    const rx = (_rightX - _leftX) / 2, ry = _springY - _peakY;
-    return Path()
-      ..moveTo(_leftX, _floorY)
-      ..lineTo(_leftX, _springY)
-      ..arcTo(Rect.fromCenter(center: const Offset(_midX, _springY), width: rx * 2, height: ry * 2), math.pi, math.pi,
-          false)
-      ..lineTo(_rightX, _floorY)
-      ..close();
-  }
-
-  void _gateOverlay(Canvas c, double t) {
-    final open = scene.gateOpen;
-    c.save();
-    c.clipPath(_doorway());
-    _fill(c, _leftX - 2, _peakY - 2, _rightX - _leftX + 4, _floorY - _peakY + 4, const Color(0xFF05050D));
-    _fill(c, _leftX, _peakY, _rightX - _leftX, 22, const Color.fromRGBO(26, 28, 51, 0.45));
-    if (open > 0.08) {
-      final flick = 0.75 + 0.25 * math.sin(t * 9.5);
-      final reveal = math.min(1.0, open * 1.15);
-      _fill(c, _midX - 58 * reveal, _floorY - 12, 116 * reveal, 12, Color.fromRGBO(255, 180, 72, 0.14 * reveal * flick));
-      _fill(c, _midX - 38 * reveal, _floorY - 4, 76 * reveal, 4, Color.fromRGBO(255, 235, 180, 0.22 * reveal * flick));
-    }
-    _leaf(c, -1, open, t);
-    _leaf(c, 1, open, t);
-    _fill(c, _leftX, _peakY, 4, _floorY - _peakY, const Color.fromRGBO(5, 5, 13, 0.35));
-    _fill(c, _rightX - 4, _peakY, 4, _floorY - _peakY, const Color.fromRGBO(5, 5, 13, 0.35));
-    c.restore();
-  }
-
-  void _leaf(Canvas c, int side, double open, double t) {
-    final hingeX = side == -1 ? _leftX + 2 : _rightX - 2;
-    const leafW = 104.0;
-    final angle = open * 1.24, cosA = math.cos(angle), sinA = math.sin(angle);
-    final dir = -side;
-    final bars = <(double, double, double, double)>[]; // x, topY, botY, frac
-    for (var i = 0; i < 6; i++) {
-      final frac = i / 5;
-      final closedX = hingeX + dir * (frac * (leafW - 4));
-      final topArch = _archY(closedX) + 8;
-      final x = hingeX + dir * (frac * (leafW - 4) * cosA);
-      final lift = frac * sinA * 18;
-      bars.add((x.roundToDouble(), (topArch + lift * 0.45).roundToDouble(), (_bottomY + lift).roundToDouble(), frac));
-    }
-    void rail(double Function(double f) yAt, double th) {
-      for (var i = 0; i < bars.length - 1; i++) {
-        final b1 = bars[i], b2 = bars[i + 1];
-        final y1 = (yAt(b1.$4) + b1.$4 * sinA * 14).roundToDouble();
-        final y2 = (yAt(b2.$4) + b2.$4 * sinA * 14).roundToDouble();
-        final xMin = math.min(b1.$1, b2.$1);
-        final w = math.max(2.0, (b2.$1 - b1.$1).abs() + 4);
-        final yAvg = ((y1 + y2) / 2).roundToDouble();
-        _fill(c, xMin, yAvg - 2, w, th + 4, const Color(0xFF05050D));
-        _fill(c, xMin, yAvg, w, th, const Color(0xFF1A1C33));
-        _fill(c, xMin, yAvg, w, 2, const Color(0xFF444A6C));
-        _fill(c, xMin, yAvg + 2, w, math.max(1, th - 4), const Color(0xFF2C304D));
-      }
-    }
-
-    rail((f) => _archY(hingeX + dir * (f * (leafW - 4))) + 42, 8);
-    rail((_) => 298, 10);
-    rail((_) => 368, 10);
-    for (var i = 0; i < bars.length; i++) {
-      final (x, top, bot, _) = bars[i];
-      final edge = i == 0 || i == bars.length - 1;
-      final bw = edge ? 8.0 : 6.0;
-      final bx = x - (bw / 2).floorToDouble();
-      final bh = bot - top;
-      _fill(c, bx - 2, top, bw + 4, bh + 4, const Color(0xFF05050D));
-      _fill(c, bx, top, bw, bh, const Color(0xFF1A1C33));
-      _fill(c, bx + 1, top + 2, math.max(2, bw - 3), bh - 4, const Color(0xFF2C304D));
-      _fill(c, side == -1 ? bx : bx + bw - 2, top + 2, 2, bh - 4, const Color(0xFF444A6C));
-      if (i == 0) _fill(c, side == -1 ? bx : bx + bw - 2, 260, 2, 46, const Color.fromRGBO(255, 199, 90, 0.24));
-      final fy = top - 10;
-      _fill(c, x - 4, fy - 2, 8, 14, const Color(0xFF05050D));
-      _fill(c, x - 2, fy + 2, 4, 10, const Color(0xFF2C304D));
-      _fill(c, x - 1, fy - 1, 2, 5, const Color(0xFF444A6C));
-      _fill(c, x - 5, fy + 8, 10, 3, const Color(0xFF1A1C33));
-    }
-    final edgeX = bars.last.$1;
-    final lockW = math.max(4.0, (14 * cosA).roundToDouble());
-    final lockX = side == -1 ? edgeX - lockW + 4 : edgeX - 4;
-    final lockY = (288 + sinA * 14).roundToDouble();
-    _fill(c, lockX - 2, lockY - 2, lockW + 4, 28, const Color(0xFF05050D));
-    _fill(c, lockX, lockY, lockW, 24, const Color(0xFF1A1C33));
-    _fill(c, lockX, lockY, lockW, 3, const Color(0xFF444A6C));
-    _fill(c, lockX + 1, lockY + 3, math.max(1, lockW - 2), 18, const Color(0xFF2C304D));
-    if (open < 0.35 && lockW >= 6) {
-      final kx = side == -1 ? lockX + lockW - 5 : lockX + 2;
-      _fill(c, kx, lockY + 8, 3, 9, const Color(0xFF05050D));
-      final glint = 0.55 + 0.45 * math.sin(t * 3.2);
-      _fill(c, kx + (side == -1 ? -2 : 3), lockY + 5, 2, 2,
-          Color.fromRGBO(255, 235, 192, scene.selectedId == 'gate' ? 0.9 : 0.35 * glint));
-    }
-  }
-
-  // ── 고른 곳 다시 그리기 ──
-  // 12/20 잼민이 새 로비: 떼어 낸 그림을 다시 그리고, 그 모양 그대로 넓힌 둘레 빛을 깔아요
-  // (시안님 요청 "외형선을 캐릭터 외형선보다 살짝 크게"). 그림이 없으면 누르는 다각형으로 대신해요.
-  void _popped(Canvas c, LobbyHotspot h, HotspotSpring st, double t) {
-    if (st.alpha <= 0.02) return;
-    final a = h.pxAnchor;
-    c.save();
-    c.translate(a.dx, a.dy + st.y);
-    c.scale(st.scale);
-    c.translate(-a.dx, -a.dy);
-    final layer = art?.layers[h.id];
-    final rim = art?.rims[h.id];
-    final glow = art?.glows[h.id];
-    if (layer != null && rim != null && glow != null) {
-      const pad = Offset(LobbyImages.rimPad, LobbyImages.rimPad);
-      final glowAlpha = st.alpha * (0.65 + 0.35 * math.sin(t * 5));
-      c.drawImage(glow, h.layer - pad, Paint()
-        ..filterQuality = FilterQuality.none
-        ..color = Color.fromRGBO(255, 255, 255, glowAlpha.clamp(0.0, 1.0)));
-      final fade = Paint()
-        ..filterQuality = FilterQuality.none
-        ..color = Color.fromRGBO(255, 255, 255, st.alpha.clamp(0.0, 1.0));
-      c.drawImage(rim, h.layer - pad, fade);
-      c.drawImage(layer, h.layer, fade);
+    final bg = art?.background;
+    if (bg != null) {
+      canvas.drawImageRect(bg, Rect.fromLTWH(0, 0, bg.width.toDouble(), bg.height.toDouble()),
+          const Rect.fromLTWH(0, 0, lobbyW, lobbyH), _pix);
     } else {
-      c.save();
-      c.clipPath(Path()..addPolygon(h.pxPoly, true));
-      _base(c);
-      c.restore();
+      canvas.drawRect(const Rect.fromLTWH(0, 0, lobbyW, lobbyH), Paint()..color = const Color(0xFF0F0D1B));
     }
-    if (h.id == 'gate') {
-      _gateOverlay(c, t);
-      final gp = 0.5 + 0.5 * math.sin(t * 3.0);
-      final p = Paint()
-        ..color = Color.fromRGBO(255, 199, 90, 0.14 + gp * 0.1)
-        ..blendMode = BlendMode.plus;
-      c.drawRect(const Rect.fromLTWH(474, 262, 40, 40), p);
-      c.drawRect(const Rect.fromLTWH(765, 262, 40, 40), p);
+    // 반짝이는 별
+    for (final st in _stars) {
+      final tw = 0.25 + 0.75 * (0.5 + 0.5 * math.sin(t * st.$4 + st.$3));
+      canvas.drawRect(Rect.fromLTWH(st.$1, st.$2, st.$5, st.$5), Paint()..color = st.$6.withValues(alpha: tw * 0.78));
     }
-    if (h.id == 'raven') _orb(c, t, 1.05);
-    c.restore();
+    _gate(canvas, s.gateProg, s.selectedId == 'gate' && !s.busy);
+    // 문과 묘비 앞을 지나가는 옅은 안개
+    for (var m = 0; m < 4; m++) {
+      final drift = ((t * (10 + m * 3.5) + m * 320) % (lobbyW + 340)) - 170;
+      final my = 398.0 + (m % 2) * 34;
+      canvas.drawRect(
+          Rect.fromLTWH(drift - 190, my - 42, 380, 84),
+          Paint()
+            ..shader = const RadialGradient(colors: [Color(0x168291C3), Color(0x008291C3)], stops: [0.065, 1])
+                .createShader(Rect.fromCircle(center: Offset(drift, my), radius: 185)));
+    }
+    // 모닥불 빛(누르면 더 밝게)과 오르는 불티
+    final fp = 0.5 + 0.5 * math.sin(t * 7.2) * 0.65 + math.cos(t * 15.1) * 0.2;
+    _glow(canvas, const Offset(640, 578), 118 + fp * 18 + s.fireFlare * 26,
+        math.min(0.28, 0.14 + fp * 0.08 + s.fireFlare * 0.06), const Color(0xFFFFA541));
+    for (var i = 0; i < 8; i++) {
+      final ep = (t * 0.50 + i * 0.145) % 1;
+      final ex = LobbyFire.center.dx + math.sin(t * 2.2 + i * 1.9) * 24;
+      final ey = 548 - ep * 98;
+      final sz = ep > 0.72 ? 2.0 : 3.0;
+      canvas.drawRect(Rect.fromLTWH(ex.roundToDouble(), ey.roundToDouble(), sz, sz),
+          Paint()..color = ep < 0.36 ? _goldSoft : const Color(0xFFFF9A3C));
+    }
+    for (final p in s.flareSparks) {
+      final norm = p.life / p.maxLife;
+      final tw = 0.75 + 0.25 * math.sin(t * 18 + p.sway);
+      canvas.drawRect(Rect.fromLTWH(p.x.roundToDouble(), p.y.roundToDouble(), p.size, p.size),
+          Paint()..color = p.color.withValues(alpha: math.max(0, (1 - norm * norm) * tw)));
+    }
+    for (final sp in lobbySprites) {
+      _sprite(canvas, sp);
+    }
+    // 느리게 떠다니는 반딧불이
+    for (final f in _fireflies) {
+      final fx = f.$1 + math.sin(t * f.$5 + f.$6) * f.$3;
+      final fy = f.$2 + math.cos(t * f.$5 * 1.25 + f.$6) * f.$4;
+      final g = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(t * 2.3 + f.$6));
+      canvas.drawRect(Rect.fromLTWH(fx.roundToDouble(), fy.roundToDouble(), 3, 3),
+          Paint()..color = f.$7.withValues(alpha: g * 0.85));
+    }
+    for (final p in s.confirmSparks) {
+      _sparkle(canvas, p.x, p.y, p.size, p.color, math.max(0, 1 - p.life / p.maxLife));
+    }
+    canvas.restore();
+
+    // 문이 열릴수록 가장자리가 어두워지고, 들어갈 때는 검게 덮어요.
+    final fade = s.fadeDark;
+    final dark = s.busy ? math.max(fade, math.min(1.0, s.gateProg * 0.34)) : math.min(0.32, s.gateProg * 0.72);
+    if (dark > 0.005) {
+      canvas.drawRect(
+          const Rect.fromLTWH(0, 0, lobbyW, lobbyH),
+          Paint()
+            ..shader = RadialGradient(
+              center: const Alignment(0, (((LobbyGate.peakY + LobbyGate.botY) * 0.52) / lobbyH) * 2 - 1),
+              radius: 0.9,
+              colors: [
+                const Color(0xFF05040A).withValues(alpha: math.min(1, dark * 0.58)),
+                const Color(0xFF0B0A18).withValues(alpha: math.min(1, dark * 0.92)),
+                const Color(0xFF000000).withValues(alpha: math.min(1, dark * 1.18)),
+              ],
+              stops: const [0.1, 0.55, 1],
+            ).createShader(const Rect.fromLTWH(0, 0, lobbyW, lobbyH)));
+    }
+    if (fade > 0.005) {
+      canvas.drawRect(const Rect.fromLTWH(0, 0, lobbyW, lobbyH),
+          Paint()..color = Color.fromRGBO(0, 0, 0, math.min(1, fade * fade * 1.08)));
+    }
   }
 
-  // ── 입장할 때 바둑판 무늬로 검게 덮기 ──
-  static const _bayer = [
-    [0, 8, 2, 10],
-    [12, 4, 14, 6],
-    [3, 11, 1, 9],
-    [15, 7, 13, 5],
-  ];
+  void _sprite(Canvas canvas, LobbySprite sp) {
+    final s = scene, t = s.t;
+    final img = art?.sprites[sp.id];
+    final sel = s.selectedId == sp.id && !s.busy;
+    final confirmed = s.confirmedId == sp.id;
+    final bounceY = sp.isHero && s.bounce[sp.id]! > 0.001 ? -math.sin(s.bounce[sp.id]! * math.pi) * 14 : 0.0;
+    final bob = math.sin(t * 2.25 + s.phase[sp.id]!) * 2.0;
+    if (confirmed && !s.busy) {
+      // 출전 확정한 캐릭터 발밑의 금빛 고리
+      final pulse = 0.78 + 0.22 * math.sin(t * 3.8);
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset(sp.cx, sp.botY - 12), width: sp.w * 0.84, height: 24),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = _gold.withValues(alpha: 0.55 * pulse));
+    }
+    canvas.save();
+    canvas.translate(sp.cx, sp.botY + bob + bounceY);
+    canvas.scale(s.scale[sp.id]!);
+    canvas.translate(-sp.cx, -sp.botY);
+    final a = art;
+    if (img == null || a == null) {
+      canvas.drawRect(sp.rect.deflate(sp.w * 0.18), Paint()..color = const Color(0x553A3560));
+    } else {
+      const pad = LobbyImages.pad;
+      if (sel || confirmed) {
+        final o = a.outer[sp.id];
+        if (o != null) canvas.drawImage(o, Offset(sp.x - pad, sp.y - pad), _pix);
+        final i = a.inner[sp.id];
+        if (sel && i != null) canvas.drawImage(i, Offset(sp.x - pad, sp.y - pad), _pix);
+      }
+      canvas.drawImage(img, Offset(sp.x, sp.y), _pix);
+    }
+    if (sp.id == 'raven') {
+      // 까마귀 상인의 등불과 푸른 영혼 구슬이 숨 쉬듯 빛나고, 십자 반짝이가 올라가요.
+      final lp = 0.5 + 0.5 * math.sin(t * 5.2), op = 0.5 + 0.5 * math.sin(t * 3.1 + 1.0);
+      final orb = Offset(sp.x + sp.w * 0.60, sp.y + sp.h * 0.54);
+      _glow(canvas, Offset(sp.x + sp.w * 0.27, sp.y + sp.h * 0.44), 34 + lp * 8, 0.20 + lp * 0.12,
+          const Color(0xFFFFCD5F));
+      _glow(canvas, orb, 44 + op * 12, 0.24 + op * 0.16, const Color(0xFF5CE1E6));
+      _glow(canvas, orb, 22 + op * 6, 0.22 + op * 0.14, const Color(0xFFCFD3FF));
+      for (var i = 0; i < _orbSparkles.length; i++) {
+        final o = _orbSparkles[i];
+        final cycle = (t * o.$4 + o.$3) % 1;
+        final alpha = math.sin(cycle * math.pi);
+        final x = orb.dx + math.cos(o.$1) * o.$2 + math.sin(t * 2.1 + i * 1.4) * 3;
+        final y = orb.dy + math.sin(o.$1) * o.$2 * 0.72 - cycle * 24;
+        _sparkle(canvas, x, y, alpha > 0.72 ? o.$5 : math.max(2, o.$5 - 1), o.$6, alpha * 0.95);
+      }
+    }
+    canvas.restore();
+  }
 
-  void _dither(Canvas c, double p) {
-    final paint = Paint()..color = const Color(0xFF05050D);
-    for (var r = 0; r < (lobbyH / 16).ceil(); r++) {
-      for (var col = 0; col < (lobbyW / 16).ceil(); col++) {
-        if (p >= (_bayer[r & 3][col & 3] + 0.5) / 16) {
-          c.drawRect(Rect.fromLTWH(col * 16.0, r * 16.0, 16, 16), paint);
+  /// 묘지 철문: 양쪽 문짝이 [p](0 닫힘, 0.44 살짝, 1 활짝)만큼 열려요.
+  void _gate(Canvas canvas, double p, bool active) {
+    const g = LobbyGate.left, r = LobbyGate.right, mid = LobbyGate.mid;
+    const peak = LobbyGate.peakY, spring = LobbyGate.springY, bot = LobbyGate.botY;
+    const rx = LobbyGate.rx, ry = LobbyGate.ry;
+    final arch = LobbyGate.archPath();
+    canvas.save();
+    canvas.clipPath(arch);
+    canvas.drawRect(const Rect.fromLTRB(g, peak, r, bot), Paint()..color = const Color(0xFF05040A));
+    if (p > 0.02) {
+      canvas.drawRect(
+          const Rect.fromLTRB(g, peak, r, bot),
+          Paint()
+            ..shader = RadialGradient(colors: [
+              Color.fromRGBO(0, 0, 0, math.min(1, 0.55 + p * 0.45)),
+              Color.fromRGBO(5, 4, 10, math.min(0.96, 0.45 + p * 0.50)),
+              const Color.fromRGBO(11, 10, 24, 0.35),
+            ], stops: const [
+              0,
+              0.65,
+              1
+            ]).createShader(Rect.fromCircle(center: const Offset(mid, (peak + bot) * 0.55), radius: rx * 1.15)));
+    }
+    final cosA = math.cos(p * 1.42);
+    void fill(double x, double y, double w, double h, Color c) =>
+        canvas.drawRect(Rect.fromLTWH(x, y, w, h), Paint()..color = c);
+    for (final side in const [-1, 1]) {
+      final hinge = side == -1 ? g : r;
+      final dir = -side;
+      final wingW = math.max(0, ((rx - 3) * cosA).roundToDouble()).toDouble();
+      final xMin = dir == 1 ? hinge : hinge - wingW;
+      for (final cy in const [250.0, 326.0, 396.0]) {
+        fill(xMin, cy - 2, wingW, 11, _iron0);
+        fill(xMin, cy, wingW, 7, _iron1);
+        fill(xMin, cy, wingW, 2, _iron2);
+        if (wingW > 20) {
+          final c = cy == 396 ? const Color(0xFF3A4A42) : const Color(0xFF4A3A3D);
+          fill(xMin + (wingW * 0.25).roundToDouble(), cy + 3, 5, 3, c);
+          fill(xMin + (wingW * 0.68).roundToDouble(), cy + 2, 4, 3, c);
         }
       }
+      for (var i = 0; i < 6; i++) {
+        final frac = (i + 0.55) / 6;
+        final bx = (hinge + dir * (frac * (rx - 6) * cosA)).roundToDouble();
+        final dx = (bx - mid) / rx;
+        final archTop = dx * dx < 1 ? (spring - ry * math.sqrt(math.max(0, 1 - dx * dx))).roundToDouble() : spring;
+        final tip = math.min(spring - 12, archTop + 14);
+        fill(bx - 5, tip + 10, 10, bot - (tip + 10), _iron0);
+        fill(bx - 3, tip + 10, 6, bot - (tip + 10), _iron1);
+        fill(side == -1 ? bx + 1 : bx - 3, tip + 12, 2, bot - (tip + 14), _iron2);
+        final fleck = i.isEven ? const Color(0xFF3B4B43) : const Color(0xFF4B3735);
+        fill(bx - 2, 376.0 + (i % 3) * 10, 3, 4, fleck);
+        if (i % 3 == 1) fill(bx - 1, 260.0 + (i % 2) * 12, 2, 5, fleck);
+        for (final y in const [253.0, 329.0, 399.0]) {
+          fill(bx - 1, y, 2, 2, const Color(0xFF525075));
+        }
+        fill(bx - 5, tip + 5, 10, 6, _iron0);
+        fill(bx - 3, tip + 1, 6, 5, _iron0);
+        fill(bx - 1, tip - 3, 2, 5, _iron0);
+        fill(bx - 3, tip + 5, 6, 5, _iron1);
+        fill(bx - 2, tip + 2, 4, 4, _iron1);
+        fill(bx - 1, tip - 1, 2, 5, const Color(0xFF4F4E73));
+        fill(bx - 2, tip + 6, 2, 2, const Color(0xFF4F4E73));
+      }
+      if (wingW > 8) {
+        final stile = dir == 1 ? hinge + wingW - 5 : hinge - wingW;
+        fill(stile - 1, peak + 10, 7, bot - peak, _iron0);
+        fill(stile, peak + 12, 5, bot - peak, _iron1);
+        fill(dir == 1 ? stile + 3 : stile, peak + 14, 2, bot - peak, _iron2);
+      }
     }
+    if (p < 0.25) {
+      // 닫혔을 때 가운데 자물쇠판과 금빛 열쇠 구멍
+      final a = math.max(0.0, 1 - p * 4);
+      Color k(Color c) => c.withValues(alpha: a);
+      fill(mid - 16, 306, 32, 38, k(_iron0));
+      fill(mid - 13, 309, 26, 32, k(_iron1));
+      fill(mid - 13, 309, 26, 2, k(_iron2));
+      fill(mid - 13, 309, 2, 32, k(_iron2));
+      fill(mid - 4, 318, 8, 13, k(_iron0));
+      fill(mid - 2, 320, 4, 6, k(_gold));
+      fill(mid - 1, 326, 2, 3, k(_gold));
+    }
+    canvas.drawPath(
+        arch,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 10
+          ..color = const Color.fromRGBO(7, 6, 17, 0.72));
+    canvas.restore();
+    if (active) {
+      canvas.drawPath(
+          arch,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 6
+            ..color = _gold);
+      canvas.drawPath(
+          arch,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = _goldSoft);
+    }
+  }
+
+  /// 부드럽게 퍼지는 빛(더하기 섞기)
+  static void _glow(Canvas canvas, Offset c, double radius, double alpha, Color color) {
+    canvas.drawCircle(
+        c,
+        radius,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = RadialGradient(colors: [
+            color.withValues(alpha: alpha),
+            color.withValues(alpha: alpha * 0.36),
+            color.withValues(alpha: 0),
+          ], stops: const [
+            0,
+            0.5,
+            1
+          ]).createShader(Rect.fromCircle(center: c, radius: radius)));
+  }
+
+  /// 도트 십자 반짝이(+)
+  static void _sparkle(Canvas canvas, double x, double y, double arm, Color color, double alpha) {
+    if (alpha <= 0.04) return;
+    final px = x.roundToDouble(), py = y.roundToDouble();
+    final p = Paint()..color = color.withValues(alpha: alpha);
+    canvas.drawRect(Rect.fromLTWH(px - 1, py - arm, 2, arm * 2 + 1), p);
+    canvas.drawRect(Rect.fromLTWH(px - arm, py - 1, arm * 2 + 1, 2), p);
+    canvas.drawRect(Rect.fromLTWH(px - 1, py - 1, 2, 2), Paint()..color = Color.fromRGBO(255, 255, 255, alpha));
   }
 
   @override
-  bool shouldRepaint(LobbyPainter old) => true;
+  bool shouldRepaint(covariant LobbyPainter oldDelegate) => true;
 }
