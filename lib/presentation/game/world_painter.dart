@@ -38,8 +38,7 @@ class WorldPainter {
 
   static void paint(Canvas canvas, FloorRun run) {
     final t = run.elapsed;
-    canvas.drawRect(const Rect.fromLTWH(0, 0, screenWidth, screenHeight),
-        Paint()..color = WickColors.night);
+    canvas.drawRect(const Rect.fromLTWH(0, 0, screenWidth, screenHeight), Paint()..color = WickColors.night);
     final cam = cameraOffset(run);
     _outerWall(canvas, cam);
     canvas.save();
@@ -50,8 +49,7 @@ class WorldPainter {
     _altarAndStairs(canvas, run, t);
     for (final w in run.puddles) {
       if (!run.isVisible(w.pos)) continue;
-      canvas.drawOval(Rect.fromCenter(center: _o(w.pos), width: 13, height: 9),
-          Paint()..color = WickColors.wax);
+      canvas.drawOval(Rect.fromCenter(center: _o(w.pos), width: 13, height: 9), Paint()..color = WickColors.wax);
     }
     for (final d in run.drops) {
       if (!run.isVisible(d.pos)) continue;
@@ -63,8 +61,7 @@ class WorldPainter {
       final bob = math.sin(t * 6 + d.pos.x) * 1;
       // 영혼은 체력 칸과 같은 불꽃 그림으로 보여 줘요(방 정리 보상이 눈에 띄게, 12/19).
       if (d.kind == DropKind.soulShard && _sprSized(canvas, 'flame_lit', _o(d.pos + Vec(0, bob)), 10)) continue;
-      canvas.drawRect(Rect.fromCenter(center: _o(d.pos + Vec(0, bob)), width: 5, height: 5),
-          Paint()..color = c);
+      canvas.drawRect(Rect.fromCenter(center: _o(d.pos + Vec(0, bob)), width: 5, height: 5), Paint()..color = c);
     }
     for (final e in run.enemies) {
       if (!run.isVisible(e.pos, margin: e.radius)) continue; // 빛 밖의 적은 안 보여요
@@ -86,8 +83,8 @@ class WorldPainter {
       // 긴 안내 글(예: 함정 방 안내)이 화면 밖으로 잘리지 않게 가로 위치를 화면 안으로 당겨요.
       final half = ft.text.length * 3.6 + 2;
       final x = ft.pos.x.clamp(-cam.x + half, -cam.x + 320 - half).toDouble();
-      _text(canvas, ft.text, Offset(x, ft.pos.y), 7, WickColors.text, center: true,
-          alpha: ft.ttl.clamp(0, 1).toDouble());
+      _text(canvas, ft.text, Offset(x, ft.pos.y), 7, WickColors.text,
+          center: true, alpha: ft.ttl.clamp(0, 1).toDouble());
     }
     canvas.restore();
     _bossBar(canvas, run);
@@ -129,8 +126,8 @@ class WorldPainter {
     if (rotation == 0) {
       final top = bottom ? at.dy - h : at.dy - h / 2;
       final pad = tile ? 0.3 : 0.0;
-      canvas.drawImageRect(img, src,
-          Rect.fromLTWH((at.dx - w / 2).roundToDouble(), top.roundToDouble(), w + pad, h + pad), paint);
+      canvas.drawImageRect(
+          img, src, Rect.fromLTWH((at.dx - w / 2).roundToDouble(), top.roundToDouble(), w + pad, h + pad), paint);
     } else {
       canvas.save();
       canvas.translate(at.dx, at.dy);
@@ -146,8 +143,7 @@ class WorldPainter {
     if (!_hasSprites) return;
     for (var y = -1; y <= (screenHeight / tileSize).ceil(); y++) {
       for (var x = -1; x <= (screenWidth / tileSize).ceil(); x++) {
-        _spr(canvas, 'wall_bricks', Offset(cam.x + (x + 0.5) * tileSize, cam.y + (y + 0.5) * tileSize),
-            tile: true);
+        _spr(canvas, 'wall_bricks', Offset(cam.x + (x + 0.5) * tileSize, cam.y + (y + 0.5) * tileSize), tile: true);
       }
     }
     canvas.drawRect(const Rect.fromLTWH(0, 0, screenWidth, screenHeight), Paint()..color = const Color(0xAA05070F));
@@ -178,37 +174,35 @@ class WorldPainter {
       final t = l.tileAt(x, y);
       return t != Tile.wall && t != Tile.door;
     }
+
     for (var y = 0; y < l.height; y++) {
       for (var x = 0; x < l.width; x++) {
         final r = Rect.fromLTWH(x * tileSize, y * tileSize, tileSize, tileSize);
         final c = r.center;
         final tile = l.tileAt(x, y);
         if (tile == Tile.wall) {
+          final v = _hash(x, y) % 8; // 0이면 이끼. 금 간 벽은 더 드물게(13칸에 1칸)
           if (walk(x, y + 1)) {
-            _spr(canvas, _hash(x, y) % 5 == 0 ? 'wall_face_moss' : 'wall_face', c, tile: true);
+            final name = v == 0
+                ? 'wall_face_moss'
+                : _hash(x, y) % 13 == 1
+                    ? 'wall_face_crack'
+                    : x.isEven
+                        ? 'wall_face'
+                        : 'wall_face_b';
+            _spr(canvas, name, c, tile: true);
           } else if (walk(x + 1, y)) {
-            _spr(canvas, 'wall_side_r', c, tile: true);
+            _spr(canvas, v == 0 ? 'wall_west_moss' : 'wall_west', c, tile: true);
           } else if (walk(x - 1, y)) {
-            _spr(canvas, 'wall_side_l', c, tile: true);
+            _spr(canvas, v == 0 ? 'wall_east_moss' : 'wall_east', c, tile: true);
+          } else if (walk(x, y - 1)) {
+            _spr(canvas, v == 0 ? 'wall_bottom_moss' : 'wall_bottom', c, tile: true);
           } else {
-            _spr(canvas, 'wall_bricks', c, tile: true);
-            if (walk(x, y - 1)) {
-              canvas.drawRect(Rect.fromLTWH(r.left, r.top, tileSize, 2), Paint()..color = WickColors.wallTop);
-            }
+            _spr(canvas, _hash(x, y) % 9 == 0 ? 'wall_bricks_crack' : 'wall_bricks', c, tile: true);
           }
           continue;
         }
-        if (tile == Tile.door) {
-          final rot = x == 0
-              ? -math.pi / 2
-              : x == l.width - 1
-                  ? math.pi / 2
-                  : y == 0
-                      ? 0.0
-                      : math.pi;
-          _spr(canvas, run.doorsOpen ? 'door_open' : 'door_barred', c, rotation: rot);
-          continue;
-        }
+        // 문 칸에는 바닥을 깔고, 문 그림은 다른 칸을 다 그린 뒤 양옆 벽 위에 겹쳐 그려요(_doors).
         _spr(canvas, _floorName(x, y, run.room.type), c, tile: true);
         switch (tile) {
           case Tile.grave:
@@ -228,7 +222,60 @@ class WorldPainter {
         }
       }
     }
+    _wallDecor(canvas, run);
+    _doors(canvas, run);
     return true;
+  }
+
+  /// 위쪽 벽에 횃불·깃발 같은 장식을 칸 그림 위에 얹어요(12/20). 문 양옆 두 칸은 아치 틀이 덮어서 비워요.
+  /// 어두운 방은 횃불이 꺼져 있고, 밝은 방은 켜져 있어요. 왼쪽 위 구석에는 거미줄을 쳐요.
+  static void _wallDecor(Canvas canvas, FloorRun run) {
+    final l = run.layout;
+    final dark = run.room.type.isDark;
+    final torch = dark ? 'deco_torch_off' : 'deco_torch_lit';
+    final door = l.doorTiles[Dir.up];
+    bool face(int x) => x > 0 && x < l.width - 1 && l.tileAt(x, 0) == Tile.wall && l.tileAt(x, 1) != Tile.wall;
+    void put(String name, int x) => _spr(canvas, name, Offset((x + 0.5) * tileSize, tileSize / 2));
+    // 위 문 양옆(세 칸 떨어진 곳)에는 횃불을 하나씩 걸어요.
+    if (door != null) {
+      for (final x in [door.x - 3, door.x + 3]) {
+        if (face(x)) put(torch, x);
+      }
+    }
+    for (var x = 2; x < l.width - 2; x++) {
+      if (!face(x)) continue;
+      if (door != null && (x - door.x).abs() <= 3) continue;
+      final name = switch (_hash(x * 3 + 7, 11 + l.width) % 10) {
+        0 => torch,
+        1 => 'deco_banner',
+        2 => 'deco_chain',
+        3 => dark ? 'deco_skull_niche' : 'deco_candle_niche',
+        _ => null,
+      };
+      if (name != null) put(name, x);
+    }
+    if (l.tileAt(1, 1) != Tile.wall) _spr(canvas, 'deco_cobweb', const Offset(tileSize * 1.5, tileSize * 1.5));
+  }
+
+  /// 문 그림을 그려요. 통로는 한 칸 그대로고, 아치 틀(위·아래 32x26, 옆 20x32)이 양옆 벽 칸에 겹쳐요.
+  /// 아래 문은 위 문 그림을 반 바퀴 돌려서 써요.
+  static void _doors(Canvas canvas, FloorRun run) {
+    final open = run.doorsOpen;
+    final st = open ? 'open' : 'closed';
+    for (final e in run.layout.doorTiles.entries) {
+      final p = e.value;
+      final cx = (p.x + 0.5) * tileSize, cy = (p.y + 0.5) * tileSize;
+      switch (e.key) {
+        case Dir.up:
+          _spr(canvas, 'door_up_$st', Offset(cx, (p.y + 1) * tileSize + 6), bottom: true);
+        case Dir.down:
+          _spr(canvas, 'door_up_$st', Offset(cx, p.y * tileSize - 6 + 13), rotation: math.pi);
+        case Dir.left:
+          _spr(canvas, 'door_left_$st', Offset((p.x + 1) * tileSize + 4 - 10, cy));
+        case Dir.right:
+          _spr(canvas, 'door_right_$st', Offset(p.x * tileSize - 4 + 10, cy));
+      }
+    }
   }
 
   static void _tiles(Canvas canvas, FloorRun run) {
@@ -241,20 +288,18 @@ class WorldPainter {
         switch (l.tileAt(x, y)) {
           case Tile.floor:
           case Tile.pedestal:
-            canvas.drawRect(r, Paint()
-              ..color = lit ? WickColors.floorLit : ((x + y).isEven ? WickColors.floorA : WickColors.floorB));
+            canvas.drawRect(r,
+                Paint()..color = lit ? WickColors.floorLit : ((x + y).isEven ? WickColors.floorA : WickColors.floorB));
           case Tile.wall:
             canvas.drawRect(r, Paint()..color = WickColors.wall);
-            canvas.drawRect(Rect.fromLTWH(r.left, r.top, tileSize, 4),
-                Paint()..color = WickColors.wallTop);
+            canvas.drawRect(Rect.fromLTWH(r.left, r.top, tileSize, 4), Paint()..color = WickColors.wallTop);
           case Tile.grave:
             canvas.drawRect(r, Paint()..color = (x + y).isEven ? WickColors.floorA : WickColors.floorB);
             canvas.drawRRect(
                 RRect.fromRectAndCorners(Rect.fromLTWH(r.left + 3, r.top + 2, 10, 13),
                     topLeft: const Radius.circular(5), topRight: const Radius.circular(5)),
                 Paint()..color = WickColors.grave);
-            canvas.drawRect(Rect.fromLTWH(r.left + 3, r.top + 12, 10, 3),
-                Paint()..color = WickColors.graveDark);
+            canvas.drawRect(Rect.fromLTWH(r.left + 3, r.top + 12, 10, 3), Paint()..color = WickColors.graveDark);
           case Tile.chest:
           case Tile.spring:
           case Tile.owl:
@@ -282,8 +327,8 @@ class WorldPainter {
             }
             final shaking = run.isCracking(x, y);
             final dx = shaking ? math.sin(run.elapsed * 60 + x) * 1 : 0.0;
-            canvas.drawRect(r.shift(Offset(dx, 0)),
-                Paint()..color = shaking ? const Color(0xFF3A3040) : const Color(0xFF2E3550));
+            canvas.drawRect(
+                r.shift(Offset(dx, 0)), Paint()..color = shaking ? const Color(0xFF3A3040) : const Color(0xFF2E3550));
             final crack = Paint()
               ..color = WickColors.crack
               ..strokeWidth = 1;
@@ -305,8 +350,8 @@ class WorldPainter {
     if (p == null) return;
     final w = run.pedestalWeapon;
     if (!_spr(canvas, w != null ? 'pedestal_on' : 'pedestal_off', _o(p + const Vec(0, 8)), bottom: true)) {
-      canvas.drawRect(Rect.fromCenter(center: _o(p + const Vec(0, 3)), width: 14, height: 8),
-          Paint()..color = WickColors.pedestal);
+      canvas.drawRect(
+          Rect.fromCenter(center: _o(p + const Vec(0, 3)), width: 14, height: 8), Paint()..color = WickColors.pedestal);
     }
     if (w != null) {
       final len = w.isTwoHanded ? 14.0 : 9.0;
@@ -333,9 +378,10 @@ class WorldPainter {
             final name = run.room.type == RoomType.trap ? TrapLoot.rewardChest.koreanName : '보물 상자';
             _text(canvas, used ? '빈 상자' : name, _o(c - const Vec(0, 12)), 6, WickColors.text, center: true);
           case Tile.spring when _spr(canvas, used ? 'spring_dry' : 'spring', _o(c + const Vec(0, 1))):
-            _text(canvas, used ? '마른 샘' : TrapLoot.oilSpring.koreanName, _o(c - const Vec(0, 11)), 6,
-                WickColors.text, center: true);
-          case Tile.owl when _spr(canvas, (t * 0.7 % 3) < 0.12 ? 'owl_blink' : 'owl_idle', _o(c + const Vec(0, 8)), bottom: true):
+            _text(canvas, used ? '마른 샘' : TrapLoot.oilSpring.koreanName, _o(c - const Vec(0, 11)), 6, WickColors.text,
+                center: true);
+          case Tile.owl
+              when _spr(canvas, (t * 0.7 % 3) < 0.12 ? 'owl_blink' : 'owl_idle', _o(c + const Vec(0, 8)), bottom: true):
             _text(canvas, '올빼미 상인', _o(c - const Vec(0, 23)), 6, WickColors.text, center: true);
           case Tile.chest:
             final body = Rect.fromCenter(center: _o(c + const Vec(0, 2)), width: 13, height: 9);
@@ -344,7 +390,8 @@ class WorldPainter {
               canvas.drawRect(Rect.fromLTWH(body.left, body.top - 5, 13, 3), Paint()..color = WickColors.chest);
             } else {
               canvas.drawRect(Rect.fromLTWH(body.left, body.top + 3, 13, 2), Paint()..color = WickColors.chestBand);
-              canvas.drawRect(Rect.fromCenter(center: body.center, width: 3, height: 3), Paint()..color = WickColors.chestBand);
+              canvas.drawRect(
+                  Rect.fromCenter(center: body.center, width: 3, height: 3), Paint()..color = WickColors.chestBand);
             }
             final name = run.room.type == RoomType.trap ? TrapLoot.rewardChest.koreanName : '보물 상자';
             _text(canvas, used ? '빈 상자' : name, _o(c - const Vec(0, 12)), 6, WickColors.text, center: true);
@@ -354,8 +401,8 @@ class WorldPainter {
             final wobble = math.sin(t * 5) * 0.6;
             canvas.drawOval(Rect.fromCenter(center: _o(c + Vec(0, 2 + wobble)), width: 10, height: 6),
                 Paint()..color = used ? WickColors.pit : WickColors.oil);
-            _text(canvas, used ? '마른 샘' : TrapLoot.oilSpring.koreanName, _o(c - const Vec(0, 11)), 6,
-                WickColors.text, center: true);
+            _text(canvas, used ? '마른 샘' : TrapLoot.oilSpring.koreanName, _o(c - const Vec(0, 11)), 6, WickColors.text,
+                center: true);
           case Tile.owl:
             final body = Rect.fromCenter(center: _o(c), width: 12, height: 14);
             canvas.drawRRect(RRect.fromRectAndRadius(body, const Radius.circular(5)), Paint()..color = WickColors.owl);
@@ -380,8 +427,8 @@ class WorldPainter {
     for (var i = 0; i < 5; i++) {
       final x = (t * 8 + i * 90) % (screenWidth + 120) - 60;
       final y = 30.0 + i * 30 + math.sin(t * 0.7 + i) * 6;
-      canvas.drawOval(Rect.fromCenter(center: Offset(x, y), width: 120, height: 26),
-          Paint()..color = const Color(0x223A3450));
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset(x, y), width: 120, height: 26), Paint()..color = const Color(0x223A3450));
     }
   }
 
@@ -437,10 +484,12 @@ class WorldPainter {
     if (e.isTelegraphing) {
       // 돌진 전 신호: 붉은 테두리가 깜빡이고 머리 위에 !
       if ((t * 8).floor().isEven) {
-        canvas.drawRect(rect.inflate(1.5), Paint()
-          ..color = WickColors.danger
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1);
+        canvas.drawRect(
+            rect.inflate(1.5),
+            Paint()
+              ..color = WickColors.danger
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1);
       }
       _text(canvas, '!', c - Offset(0, size / 2 + 7), 8, WickColors.danger, center: true);
     }
@@ -506,10 +555,12 @@ class WorldPainter {
           ..lineTo(at.dx - 4, at.dy)
           ..close();
         canvas.drawPath(path, Paint()..color = const Color(0xFFF2C14E));
-        canvas.drawPath(path, Paint()
-          ..color = const Color(0xFF7A4E12)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1);
+        canvas.drawPath(
+            path,
+            Paint()
+              ..color = const Color(0xFF7A4E12)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1);
         return;
       case PickupShow.weapon:
         canvas.drawRect(Rect.fromCenter(center: at, width: 2, height: 9), Paint()..color = const Color(0xFFD8DCE6));
@@ -546,7 +597,8 @@ class WorldPainter {
       canvas.drawRect(Rect.fromCenter(center: nose, width: 3, height: 3), Paint()..color = WickColors.retrieverDark);
       // 랜턴: 한손 무기는 손에, 양손 무기는 허리에 차요
       final lanternPos = p.weapon.isTwoHanded ? c + const Offset(0, 4) : c + Offset(-p.facing.y * 6, p.facing.x * 6);
-      canvas.drawRect(Rect.fromCenter(center: lanternPos, width: 3, height: 4), Paint()..color = WickColors.lanternGlow);
+      canvas.drawRect(
+          Rect.fromCenter(center: lanternPos, width: 3, height: 4), Paint()..color = WickColors.lanternGlow);
     }
   }
 
@@ -562,7 +614,11 @@ class WorldPainter {
           Color(0xFFFFFFFF),
           Color(0xFFFFFFFF),
           Color(0x00FFFFFF),
-        ], const [0, 0.62, 1]);
+        ], const [
+          0,
+          0.62,
+          1
+        ]);
       canvas.drawCircle(center, radius, paint);
     }
 
@@ -574,9 +630,12 @@ class WorldPainter {
     canvas.restore();
     // 등불 빛을 살짝 주황으로
     final pc = Offset(run.player.pos.x + cam.x, run.player.pos.y + cam.y);
-    canvas.drawCircle(pc, r, Paint()
-      ..blendMode = BlendMode.plus
-      ..shader = Gradient.radial(pc, r, const [Color(0x22FF9A3A), Color(0x00000000)]));
+    canvas.drawCircle(
+        pc,
+        r,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = Gradient.radial(pc, r, const [Color(0x22FF9A3A), Color(0x00000000)]));
   }
 
   /// 보스 체력 막대(화면 아래 가운데). 영혼·기름·무기·유물은 양옆 판으로 옮겼어요.
@@ -587,15 +646,17 @@ class WorldPainter {
       const left = (screenWidth - w) / 2;
       _text(canvas, boss.kind.koreanName, const Offset(screenWidth / 2, 158), 6, WickColors.text, center: true);
       canvas.drawRect(const Rect.fromLTWH(left, 167, w, 4), Paint()..color = const Color(0xFF3A1214));
-      canvas.drawRect(Rect.fromLTWH(left, 167, w * (boss.hp / boss.kind.hp).clamp(0, 1), 4),
-          Paint()..color = WickColors.danger);
+      canvas.drawRect(
+          Rect.fromLTWH(left, 167, w * (boss.hp / boss.kind.hp).clamp(0, 1), 4), Paint()..color = WickColors.danger);
     }
   }
 
   static void _text(Canvas canvas, String s, Offset at, double size, Color color,
       {bool center = false, double alpha = 1}) {
     final tp = TextPainter(
-      text: TextSpan(text: s, style: TextStyle(fontFamily: 'Roboto', fontSize: size, color: color.withValues(alpha: alpha), height: 1)),
+      text: TextSpan(
+          text: s,
+          style: TextStyle(fontFamily: 'Roboto', fontSize: size, color: color.withValues(alpha: alpha), height: 1)),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, center ? at - Offset(tp.width / 2, tp.height / 2) : at);
