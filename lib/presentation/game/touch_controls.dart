@@ -418,7 +418,13 @@ class _ButtonFace extends StatelessWidget {
         child: Stack(alignment: Alignment.center, children: [
           Image.asset('assets/ui/hud/$pic.png',
               width: size, height: size, filterQuality: FilterQuality.none, gaplessPlayback: true),
-          if (pic == 'button_blank') Icon(icon, color: const Color(0xFFE8CFA0), size: size * 0.4),
+          // 대화·고르기는 잼민이 아이콘(12/20)을 빈 버튼에 얹어요.
+          if (pic == 'button_blank' && icon == Icons.chat_bubble)
+            Image.asset('assets/sprites/icon_talk.png', width: size * 0.5, filterQuality: FilterQuality.none)
+          else if (pic == 'button_blank' && icon == Icons.touch_app)
+            Image.asset('assets/sprites/icon_pick.png', width: size * 0.46, filterQuality: FilterQuality.none)
+          else if (pic == 'button_blank')
+            Icon(icon, color: const Color(0xFFE8CFA0), size: size * 0.4),
           if (showLabel && label.isNotEmpty)
             Positioned(
               bottom: 0,

@@ -10,6 +10,7 @@ import 'dart:math';
 import '../../domain/game/altar.dart';
 import '../../domain/game/character.dart';
 import '../../domain/game/enemy.dart';
+import '../../domain/game/room_decor.dart';
 import '../../domain/game/floor_map.dart';
 import '../../domain/game/geometry.dart';
 import '../../domain/game/lantern.dart';
@@ -83,6 +84,22 @@ class Drop {
   Drop(this.kind, this.pos, this.amount);
 }
 
+/// 잠깐 보였다 사라지는 효과(12/20 잼민이 전투 효과). 그림만 달라요.
+enum EffectKind { hit, smoke }
+
+class Effect {
+  static const double hitTime = 0.18;
+  static const double smokeTime = 0.36;
+  final EffectKind kind;
+  final Vec pos;
+  double age = 0;
+  Effect(this.kind, this.pos);
+  double get life => kind == EffectKind.hit ? hitTime : smokeTime;
+
+  /// 0(막 생김) ~ 1(곧 사라짐)
+  double get progress => (age / life).clamp(0, 1).toDouble();
+}
+
 class FloatingText {
   final String text;
   Vec pos;
@@ -107,6 +124,7 @@ class FloorRun implements EnemyWorld {
   final List<Puddle> puddles = [];
   final List<Drop> drops = [];
   final List<FloatingText> texts = [];
+  final List<Effect> effects = [];
   final Set<Trait> traits = {};
 
   Weapon? pedestalWeapon;
@@ -147,8 +165,7 @@ class FloorRun implements EnemyWorld {
   Vec _lastSafePos = Vec.zero;
   Vec? _lastKillPos; // 마지막으로 쓰러뜨린 적 자리(방 정리 보상이 떨어지는 곳)
 
-  FloorRun._(this.character, this.map, this.rng, this.onAshOffered)
-      : souls = Souls(character.stats.souls);
+  FloorRun._(this.character, this.map, this.rng, this.onAshOffered) : souls = Souls(character.stats.souls);
 
   factory FloorRun.start({
     required int seed,
@@ -167,8 +184,7 @@ class FloorRun implements EnemyWorld {
 
   CharacterStats get stats => character.stats;
 
-  double get attackInterval =>
-      stats.attackInterval * player.weapon.intervalMultiplier;
+  double get attackInterval => stats.attackInterval * player.weapon.intervalMultiplier;
   double get attackDamage => stats.attack * player.weapon.damageMultiplier;
 
   bool get flameAvailable => player.weapon.allowsFlameThrow;
@@ -183,8 +199,7 @@ class FloorRun implements EnemyWorld {
   }
 
   /// 보물방 상자 자리(아직 안 열었을 때만).
-  Vec? get chestPos =>
-      room.type == RoomType.treasure && !room.lootTaken ? _featurePos : null;
+  Vec? get chestPos => room.type == RoomType.treasure && !room.lootTaken ? _featurePos : null;
 
   /// 올빼미 상인 자리.
   Vec? get owlPos => room.type == RoomType.owlShop ? _featurePos : null;
@@ -197,17 +212,15 @@ class FloorRun implements EnemyWorld {
   }
 
   /// 기름이 닳는 배율. 짙은 안개 방은 2배예요.
-  double get oilDrainMultiplier =>
-      room.type == RoomType.fog ? Tuning.fogDrainMultiplier : 1;
+  double get oilDrainMultiplier => room.type == RoomType.fog ? Tuning.fogDrainMultiplier : 1;
 
   bool spikeUp(int x) => SpikeTimer.isUp(elapsed, x);
   int _tileKey(int x, int y) => y * layout.width + x;
   bool isPit(int x, int y) => pits.containsKey(_tileKey(x, y));
   bool isCracking(int x, int y) => cracking.containsKey(_tileKey(x, y));
 
-  Vec? get stairsPos => (room.type == RoomType.boss && (altar?.stairsOpen ?? false))
-      ? RoomLayout.centerOf(layout.width ~/ 2, 2)
-      : null;
+  Vec? get stairsPos =>
+      (room.type == RoomType.boss && (altar?.stairsOpen ?? false)) ? RoomLayout.centerOf(layout.width ~/ 2, 2) : null;
 
   /// 이 위치가 지금 보이는지(어두운 방에서는 등불 빛 안만 보여요).
   bool isVisible(Vec p, {double margin = 0}) {
@@ -217,8 +230,7 @@ class FloorRun implements EnemyWorld {
     return a != null && p.distanceTo(a) <= 1.5 * tileSize + margin;
   }
 
-  bool _near(Vec? p) =>
-      p != null && p.distanceTo(player.pos) <= Tuning.interactTiles * tileSize;
+  bool _near(Vec? p) => p != null && p.distanceTo(player.pos) <= Tuning.interactTiles * tileSize;
 
   /// 지금 특수키로 쓸 수 있는 가까운 물건.
   Interactable? get nearbyInteractable {
@@ -342,9 +354,7 @@ class FloorRun implements EnemyWorld {
     final side = d.dx != 0 ? (pos.y - c.y).abs() : (pos.x - c.x).abs();
     if (along < tileSize / 2 && side < tileSize / 2) return true; // 문 칸 안
     final pushing = move.x * d.dx + move.y * d.dy > 0.3;
-    return pushing &&
-        along < tileSize / 2 + Player.radius + 1.5 &&
-        side < tileSize * Tuning.doorSlackTiles;
+    return pushing && along < tileSize / 2 + Player.radius + 1.5 && side < tileSize * Tuning.doorSlackTiles;
   }
 
   void _enterRoom(RoomNode next, Dir? fromDoor) {
@@ -362,11 +372,11 @@ class FloorRun implements EnemyWorld {
     layout = RoomLayout.build(room, variant: variant);
     enemies.clear();
     projectiles.clear();
+    effects.clear();
     puddles.clear();
     drops.clear();
-    player.pos = fromDoor == null
-        ? RoomLayout.centerOf(layout.width ~/ 2, layout.height ~/ 2 + 1)
-        : layout.entryPoint(fromDoor);
+    player.pos =
+        fromDoor == null ? RoomLayout.centerOf(layout.width ~/ 2, layout.height ~/ 2 + 1) : layout.entryPoint(fromDoor);
     player.knock = Vec.zero;
     player.sidestepTimer = 0;
     player.pickupTimer = 0;
@@ -393,13 +403,11 @@ class FloorRun implements EnemyWorld {
       switch (room.type) {
         case RoomType.graveyard || RoomType.fog || RoomType.trap:
           for (final s in layout.spawnsAwayFrom(player.pos)) {
-            final kind =
-                s.kind == SpawnKind.rat ? EnemyKind.sootRat : EnemyKind.waxBlob;
+            final kind = s.kind == SpawnKind.rat ? EnemyKind.sootRat : EnemyKind.waxBlob;
             enemies.add(Enemy(kind, RoomLayout.centerOf(s.x, s.y)));
           }
         case RoomType.boss:
-          enemies.add(Enemy(EnemyKind.sootRatKing,
-              RoomLayout.centerOf(layout.width ~/ 2, 4)));
+          enemies.add(Enemy(EnemyKind.sootRatKing, RoomLayout.centerOf(layout.width ~/ 2, 4)));
         default:
           room.cleared = true; // 적이 없는 방
       }
@@ -433,6 +441,9 @@ class FloorRun implements EnemyWorld {
     }
   }
 
+  /// 이 방에 놓인 장식
+  List<RoomDecor> get decor => RoomDecor.forRoom(room.type);
+
   /// 칸보다 큰 물건(재단·올빼미 상인)이 막는 자리. (왼, 위, 오른, 아래) 픽셀 좌표예요.
   /// 다섯째 테스트 후기(12/20): 재단 위로 걸어 다닐 수 있었어요.
   List<(double, double, double, double)> get obstacleBoxes {
@@ -441,14 +452,17 @@ class FloorRun implements EnemyWorld {
     if (a != null) boxes.add((a.x - 11, a.y - 3, a.x + 11, a.y + 10));
     final o = owlPos;
     if (o != null) boxes.add((o.x - 12, o.y - 6, o.x + 12, o.y + 8));
+    // 상점방·보물방 장식 중 서 있는 것(선반·통·석상…)도 막아요(12/20).
+    for (final d in decor) {
+      if (d.solid) boxes.add(d.box);
+    }
     return boxes;
   }
 
   static bool _overlapsBox(Vec p, double r, (double, double, double, double) b) =>
       p.x + r > b.$1 && p.x - r < b.$3 && p.y + r > b.$2 && p.y - r < b.$4;
 
-  bool _collides(Vec p, double r,
-      {required bool playerMove, List<(double, double, double, double)> boxes = const []}) {
+  bool _collides(Vec p, double r, {required bool playerMove, List<(double, double, double, double)> boxes = const []}) {
     for (final b in boxes) {
       if (_overlapsBox(p, r, b)) return true;
     }
@@ -465,8 +479,7 @@ class FloorRun implements EnemyWorld {
   }
 
   /// 벽에 부딪히면 그 방향으로는 안 움직여요(가로, 세로를 따로 확인).
-  ({Vec pos, bool blocked}) _moveCircle(Vec pos, double r, Vec delta,
-      {bool playerMove = false}) {
+  ({Vec pos, bool blocked}) _moveCircle(Vec pos, double r, Vec delta, {bool playerMove = false}) {
     final steps = max(1, (delta.length / 4).ceil());
     final step = delta * (1 / steps);
     var p = pos;
@@ -787,8 +800,7 @@ class FloorRun implements EnemyWorld {
     for (final e in enemies) {
       final to = e.pos - p.pos;
       if (to.length > reach + e.radius) continue;
-      if (w.arcDegrees < 360 && to.length > e.radius &&
-          angleBetween(to.angle, p.swingAngle) > halfArc) {
+      if (w.arcDegrees < 360 && to.length > e.radius && angleBetween(to.angle, p.swingAngle) > halfArc) {
         continue;
       }
       _damageEnemy(e, attackDamage, w.knockback);
@@ -838,7 +850,10 @@ class FloorRun implements EnemyWorld {
           }
         }
       }
-      if (gone) projectiles.remove(pr);
+      if (gone) {
+        projectiles.remove(pr);
+        effects.add(Effect(EffectKind.hit, pr.pos));
+      }
     }
   }
 
@@ -847,6 +862,7 @@ class FloorRun implements EnemyWorld {
       if (!e.isDead) continue;
       enemies.remove(e);
       _lastKillPos = e.pos;
+      effects.add(Effect(EffectKind.smoke, e.pos));
       if (e.kind.isBoss) {
         _onBossDefeated(e);
       } else {
@@ -896,8 +912,7 @@ class FloorRun implements EnemyWorld {
 
   // ───────────────────────── 바닥 물건·방 깨기 ─────────────────────────
 
-  bool _onPuddle(Vec p) =>
-      puddles.any((w) => w.pos.distanceTo(p) < Puddle.radius + 2);
+  bool _onPuddle(Vec p) => puddles.any((w) => w.pos.distanceTo(p) < Puddle.radius + 2);
 
   void _updatePuddles(double dt) {
     for (final w in puddles) {
@@ -952,6 +967,10 @@ class FloorRun implements EnemyWorld {
       t.pos = t.pos - Vec(0, 12 * dt);
     }
     texts.removeWhere((t) => t.ttl <= 0);
+    for (final f in effects) {
+      f.age += dt;
+    }
+    effects.removeWhere((f) => f.age >= f.life);
   }
 
   // ───────────────────────── 제단 메뉴 ─────────────────────────
@@ -1009,9 +1028,7 @@ class FloorRun implements EnemyWorld {
 
   @override
   void summonRat(Vec pos) {
-    final spot = _collides(pos, EnemyKind.sootRat.radius, playerMove: false)
-        ? layout.center
-        : pos;
+    final spot = _collides(pos, EnemyKind.sootRat.radius, playerMove: false) ? layout.center : pos;
     enemies.add(Enemy(EnemyKind.sootRat, spot)..dashCooldown = 1.5);
   }
 

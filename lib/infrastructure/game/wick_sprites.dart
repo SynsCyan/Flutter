@@ -48,12 +48,51 @@ class WickSprites {
     // 유물 아이콘 13종, 미니맵 특수방 아이콘 5종(12/20, tool/art/hud_parts.py)
     for (final r in [
       'thickWick', 'bigOilCan', 'pilgrimHeart', 'glassShade', 'lightBoots', 'ashPouch', //
-      'oldKey', 'moth', 'inkBottle', 'waxSeal', 'flameCage', 'redWick', 'spiritLantern',
+      // 12/20 밤 잼민이 유물 아이콘 v2로 바꿨어요(앞으로 쓸 유물 그림도 함께, tool/art/art_batch2.py).
+      'emberPouch', 'whetstone', 'dagger', 'skullCoin', 'flameCage', 'redWick', 'spiritLantern',
     ])
       'relic_$r',
     for (final m in ['treasure', 'owlShop', 'boss', 'trap', 'fog']) 'mm_$m',
     // HUD 판 테두리·기름 막대 틀(잼민이 HUD 프레임)
     'hud_panel', 'hud_oil_frame',
+    // 12/20 밤 잼민이 두 번째 묶음(tool/art/art_batch2.py)
+    // 양손검 루멘
+    for (final d in ['down', 'up', 'left', 'right']) ...['hero2h_${d}_0', 'hero2h_${d}_1', 'hero2h_attack_$d'],
+    // 드롭템·무기 아이콘·촛농 웅덩이
+    'drop_oil', 'drop_ash', 'weapon_one', 'weapon_two', 'wax_0', 'wax_1',
+    // 전투 효과·베기 궤적
+    for (final i in ['0', '1', '2']) ...['fx_bolt_$i', 'fx_hit_$i', 'fx_smoke_$i', 'fx_slash1_$i', 'fx_slash2_$i'],
+    // 올빼미 상점방·보물방 장식
+    for (final n in [
+      'shelf',
+      'barrels',
+      'crates',
+      'sack',
+      'table',
+      'candles',
+      'books',
+      'sign',
+      'rug',
+      'cage',
+      'scale',
+      'papers'
+    ])
+      'decor_owl_$n',
+    for (final n in [
+      'coins',
+      'coins_small',
+      'brazier',
+      'pillar',
+      'statue',
+      'vases',
+      'jar',
+      'banner',
+      'rug',
+      'skull',
+      'chests',
+      'chain'
+    ])
+      'decor_tr_$n',
   ];
 
   /// 그림을 읽어요. 여러 번 불러도 한 번만 읽어요.

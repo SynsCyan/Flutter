@@ -161,7 +161,10 @@ class LeftHudPanel extends StatelessWidget {
             child: CustomPaint(painter: _FearPainter(run.lantern.fearStacks)),
           ),
           SizedBox(height: l.gap),
-          _WeaponSlot(name: run.player.weapon.koreanName, height: math.min(slot * 1.1, 44)),
+          _WeaponSlot(
+              name: run.player.weapon.koreanName,
+              twoHanded: run.player.weapon.isTwoHanded,
+              height: math.min(slot * 1.1, 44)),
           SizedBox(height: l.gap),
           Expanded(child: _StatsBox(run: run, font: (width * 0.11).clamp(7.0, 11.0))),
         ]),
@@ -290,8 +293,9 @@ class _FearPainter extends CustomPainter {
 
 class _WeaponSlot extends StatelessWidget {
   final String name;
+  final bool twoHanded;
   final double height;
-  const _WeaponSlot({required this.name, required this.height});
+  const _WeaponSlot({required this.name, required this.twoHanded, required this.height});
 
   @override
   Widget build(BuildContext context) {
@@ -303,7 +307,12 @@ class _WeaponSlot extends StatelessWidget {
       child: FittedBox(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text(name, style: const TextStyle(color: WickColors.text, fontSize: 12)),
+          // 잼민이 무기 아이콘(12/20) + 이름
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            SpriteBox(twoHanded ? 'weapon_two' : 'weapon_one', size: 20),
+            const SizedBox(width: 3),
+            Text(name, style: const TextStyle(color: WickColors.text, fontSize: 12)),
+          ]),
         ),
       ),
     );

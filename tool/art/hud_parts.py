@@ -2,7 +2,7 @@
 
   - 02 인게임 HUD 프레임(4면벽문_가운데비움): 판 테두리, 칸 테두리, 기름 막대 틀,
     공격·랜턴·구르기·일시정지 버튼, 조이스틱 받침과 손잡이 -> assets/ui/hud/
-  - 04 유물 아이콘 13종 -> assets/sprites/relic_<이름>.png (높이 32픽셀)
+  - 04 유물 아이콘 13종 -> assets/sprites/relic_<이름>.png (높이 32픽셀; 12/20 밤 v2로 바뀜: art_batch2.py)
   - 05 미니맵 특수방 아이콘 5종 -> assets/sprites/mm_<방>.png (16픽셀 도트 칸)
 
 usage: python3 -I tool/art/hud_parts.py IN_DIR assets
