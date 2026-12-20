@@ -433,7 +433,25 @@ class FloorRun implements EnemyWorld {
     }
   }
 
-  bool _collides(Vec p, double r, {required bool playerMove}) {
+  /// 칸보다 큰 물건(재단·올빼미 상인)이 막는 자리. (왼, 위, 오른, 아래) 픽셀 좌표예요.
+  /// 다섯째 테스트 후기(12/20): 재단 위로 걸어 다닐 수 있었어요.
+  List<(double, double, double, double)> get obstacleBoxes {
+    final boxes = <(double, double, double, double)>[];
+    final a = altarPos;
+    if (a != null) boxes.add((a.x - 11, a.y - 3, a.x + 11, a.y + 10));
+    final o = owlPos;
+    if (o != null) boxes.add((o.x - 12, o.y - 6, o.x + 12, o.y + 8));
+    return boxes;
+  }
+
+  static bool _overlapsBox(Vec p, double r, (double, double, double, double) b) =>
+      p.x + r > b.$1 && p.x - r < b.$3 && p.y + r > b.$2 && p.y - r < b.$4;
+
+  bool _collides(Vec p, double r,
+      {required bool playerMove, List<(double, double, double, double)> boxes = const []}) {
+    for (final b in boxes) {
+      if (_overlapsBox(p, r, b)) return true;
+    }
     final x0 = ((p.x - r) / tileSize).floor();
     final x1 = ((p.x + r) / tileSize).floor();
     final y0 = ((p.y - r) / tileSize).floor();
@@ -453,15 +471,20 @@ class FloorRun implements EnemyWorld {
     final step = delta * (1 / steps);
     var p = pos;
     var blocked = false;
+    // 이미 겹친 물건은 빼요(재단이 몸 위에 생겨도 빠져나갈 수 있게).
+    final boxes = [
+      for (final b in obstacleBoxes)
+        if (!_overlapsBox(pos, r, b)) b
+    ];
     for (var i = 0; i < steps; i++) {
       final nx = Vec(p.x + step.x, p.y);
-      if (!_collides(nx, r, playerMove: playerMove)) {
+      if (!_collides(nx, r, playerMove: playerMove, boxes: boxes)) {
         p = nx;
       } else if (step.x != 0) {
         blocked = true;
       }
       final ny = Vec(p.x, p.y + step.y);
-      if (!_collides(ny, r, playerMove: playerMove)) {
+      if (!_collides(ny, r, playerMove: playerMove, boxes: boxes)) {
         p = ny;
       } else if (step.y != 0) {
         blocked = true;

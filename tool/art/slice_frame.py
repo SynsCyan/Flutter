@@ -52,6 +52,11 @@ def mirror_v(im):
     return out
 
 
+def flip_v(im):
+    """위아래만 뒤집어요."""
+    return im.transpose(Image.FLIP_TOP_BOTTOM)
+
+
 def mirror_h(im):
     out = Image.new("RGBA", (im.width * 2, im.height))
     out.paste(im, (0, 0))
@@ -84,25 +89,38 @@ def mirror(im):
     return im.transpose(Image.FLIP_LEFT_RIGHT)
 
 
-# 모서리와 이어 붙이는 벽 조각 (위쪽은 짧은 그림에서)
-tr = cut(short, (1180, 0, 1344, TOP_H))
-save(mirror(tr), "frame_tl")  # 왼쪽 위 모서리는 거미줄이 걸쳐 잘리므로 오른쪽 위를 뒤집어 쓰고, 거미줄은 따로 얹어요
-save(tr.copy(), "frame_tr")
-bl = cut(mock, (0, 632, 165, 756))
-save(bl.copy(), "frame_bl")
-save(mirror(bl), "frame_br")  # 별 표시가 있는 오른쪽 아래 대신 왼쪽 아래를 뒤집어요
-save(mirror_h(cut(short, (425, 0, 505, TOP_H))), "frame_top")
-save(cut(mock, (180, 632, 560, 756)), "frame_bottom")
-# 옆벽은 조각을 그냥 이으면 끊겨 보였어요(12/20 오후). 바깥 큰 돌 기둥(x 0~60)과 안쪽 잔돌 띠(x 60~165)를
-# 따로 잘라요. 큰 돌은 줄눈에서 줄눈까지 한 덩이(y 449~529)를, 잔돌 띠는 문 기둥이 없는 곳(y 562~626)을
-# 위아래 뒤집은 조각과 짝지어서, 이어 붙여도 끊긴 자리가 안 보여요.
+# 위·아래 벽(12/20 다섯째 후기): 구석이 안 이어져서 모서리 그림을 없앴어요.
+# 위 벽 조각을 테두리 돌(위 8줄)과 벽돌 면(아래 24줄)으로 나누고, 아래 벽은 같은 조각을 위아래로 뒤집어 써요.
+# 게임은 이 띠들을 이어 그리고, 구석에서 벽돌 면끼리 45도로 맞물리게 잘라요(world_painter._frame).
+top = mirror_h(cut(short, (425, 0, 505, TOP_H)))
+RIM = 8
+save(top.crop((0, 0, top.width, RIM)), "frame_top_rim")
+save(top.crop((0, RIM, top.width, top.height)), "frame_top_face")
+save(flip_v(top.crop((0, 0, top.width, RIM))), "frame_bottom_rim")
+save(flip_v(top.crop((0, RIM, top.width, top.height))), "frame_bottom_face")
 outer = cut(mock, (0, 449, 60, 529))
 inner = mirror_v(cut(mock, (60, 562, 165, 626)))
 save(outer.copy(), "frame_left_outer")
 save(inner.copy(), "frame_left_inner")
 save(mirror(outer), "frame_right_outer")
 save(mirror(inner), "frame_right_inner")
-save(cut(mock, (62, 62, 215, 228), (24, 26)), "wall_cobweb")
+# 거미줄: 목업 그림은 뒤 벽돌이 딸려 와서, 구석에 맞게 줄만 새로 그려요(12/20).
+import math
+web = Image.new("RGBA", (22, 22), (0, 0, 0, 0))
+wd = ImageDraw.Draw(web)
+SILK, FAINT = (214, 218, 232, 255), (150, 156, 182, 255)
+angles = [0, 24, 46, 68, 90]
+ends = [(round(21 * math.cos(math.radians(t))), round(21 * math.sin(math.radians(t)))) for t in angles]
+for e in ends:
+    wd.line([(0, 0), e], fill=SILK)
+for rad, col in ((6, FAINT), (11, SILK), (16, FAINT)):
+    pts = [(round(rad * math.cos(math.radians(t))), round(rad * math.sin(math.radians(t)))) for t in angles]
+    for p0, p1 in zip(pts, pts[1:]):
+        wd.line([p0, p1], fill=col)
+save(web.copy(), "wall_cobweb")
+save(mirror(web), "wall_cobweb_r")
+save(flip_v(web), "wall_cobweb_bl")
+save(flip_v(mirror(web)), "wall_cobweb_br")
 
 # 문
 # 위 문: 위 테두리가 얇아져서 0.8배로 줄여요. 열린 문은 07 시트에서 분홍을 지우고 아래 분홍 줄을 빼서 잘라요.
@@ -111,17 +129,14 @@ top_closed = cut(mock, (575, 80, 770, 292), (dw, dh))
 save(top_closed.copy(), "door_up_closed")
 opened = magenta_clear(top_sheet.crop((405, 136, 600, 344)))
 save(opened.resize((dw, dh), Image.BOX), "door_up_open")
-bottom_open = cut(mock, (570, 628, 775, 735))
-save(bottom_open.copy(), "door_down_open")
-bars = bottom_open.copy()
-d = ImageDraw.Draw(bars)
-w, h = bars.size
-for x in range(9, w - 8, 4):  # 어두운 입구 위에 녹슨 쇠창살
-    d.line([(x, 3), (x, h - 6)], fill=(110, 78, 58, 255))
-d.line([(9, 7), (w - 9, 7)], fill=(90, 64, 50, 255))
-save(bars, "door_down_closed")
-left_open = cut(mock, (75, 312, 172, 538))
-right_closed = cut(mock, (1172, 312, 1269, 538))
+# 아래 문: 아래 벽이 위 벽과 같은 두께가 되어서(12/20), 위 문을 위아래로 뒤집어 써요.
+save(flip_v(top_closed), "door_down_closed")
+save(flip_v(opened.resize((dw, dh), Image.BOX)), "door_down_open")
+# 옆문: "좌우 문은 너무 낮다"(12/20) → 3칸(48픽셀) 높이로 키워요.
+SIDE = 48 / 226
+sw, sh = round(97 * SIDE), 48
+left_open = cut(mock, (75, 312, 172, 538), (sw, sh))
+right_closed = cut(mock, (1172, 312, 1269, 538), (sw, sh))
 save(left_open.copy(), "door_left_open")
 save(mirror(right_closed), "door_left_closed")
 save(right_closed.copy(), "door_right_closed")
