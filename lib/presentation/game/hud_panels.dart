@@ -304,7 +304,7 @@ class _StatsBox extends StatelessWidget {
             SizedBox(height: font * 0.2),
             // 좁은 판이라 두 줄씩 나란히 보여 줘요.
             for (final pair in [
-              [('공격', run.attackDamage.toStringAsFixed(1)), ('공속', '${run.attackInterval.toStringAsFixed(1)}초')],
+              [('공격', run.attackDamage.toStringAsFixed(1)), ('공속', run.attackInterval.toStringAsFixed(1))],
               [('이동', '${trim(move)}칸'), ('행운', '${run.stats.luck}')],
               [('빛', '${trim(run.lantern.visionTiles)}칸'), null],
             ])
