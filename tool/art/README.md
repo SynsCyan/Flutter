@@ -17,3 +17,9 @@
 `tool/art/slice_walls_doors.py`가 제미나이 시트 세 장(벽 8x3, 위 문, 하좌우 문)을 잘라요.
 쓰는 법과 시트 이름은 스크립트 맨 위 설명에 있어요. 이 그림이 들어오면서
 `wall_side_l/r`, `door_open`, `door_barred`는 빠졌고, `fix_walls.py`는 예전 벽용이라 더 안 써요.
+
+## 방 테두리 (12/20 오후)
+
+한 칸씩 붙인 벽이 이어지지 않아서, 잼민이 통합 목업(09_던전_벽문장식_통합목업_프레임)을
+`tool/art/slice_frame.py`로 잘라 방 둘레 테두리·문·위쪽 벽 장식으로 써요.
+순서: `slice_walls_doors.py`(배경 벽돌) → `slice_frame.py`(테두리·문·장식).

@@ -7,8 +7,10 @@
 const double tileSize = 16;
 
 /// 게임 화면 크기(가로 화면, 픽셀).
-const double screenWidth = 320;
-const double screenHeight = 180;
+/// 12/20: 방 둘레에 두꺼운 테두리 벽(위 3칸)을 보이려고 320x180에서 1.2배 넓혔어요.
+/// 그만큼 캐릭터와 방이 화면에서 조금 작아 보여요(캐릭터가 크다는 12/18 후기와 같은 방향).
+const double screenWidth = 384;
+const double screenHeight = 216;
 
 class Tuning {
   Tuning._();

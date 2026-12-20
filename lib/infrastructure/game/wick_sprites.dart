@@ -19,14 +19,12 @@ class WickSprites {
   static final List<String> names = [
     // 바닥·벽·문
     'floor_0', 'floor_1', 'floor_cracked', 'floor_rubble', 'floor_moss',
-    // 벽·문·벽 장식은 12/20 새 시트(tool/art/slice_walls_doors.py)예요.
-    'wall_face', 'wall_face_b', 'wall_face_moss', 'wall_face_crack',
-    'wall_bottom', 'wall_bottom_moss', 'wall_west', 'wall_west_moss', 'wall_east', 'wall_east_moss',
-    'wall_bricks', 'wall_bricks_crack',
-    'door_up_closed', 'door_up_open', 'door_left_closed', 'door_left_open',
-    'door_right_closed', 'door_right_open', 'stairs',
-    'deco_torch_lit', 'deco_torch_off', 'deco_candle_niche', 'deco_chain',
-    'deco_cobweb', 'deco_roots', 'deco_banner', 'deco_skull_niche',
+    // 방 테두리·문·위쪽 벽 장식은 잼민이 통합 목업을 자른 그림이에요(12/20, tool/art/slice_frame.py).
+    'wall_bricks', 'stairs',
+    'frame_tl', 'frame_tr', 'frame_bl', 'frame_br', 'frame_top', 'frame_bottom', 'frame_left', 'frame_right',
+    for (final d in ['up', 'down', 'left', 'right'])
+      for (final st in ['closed', 'open']) 'door_${d}_$st',
+    'wall_torch', 'wall_banner', 'wall_chain', 'wall_candle_niche', 'wall_skull_niche',
     // 묘지 소품·방 물건
     'grave_0', 'grave_1', 'grave_2', 'candles', 'bones',
     'pedestal_off', 'pedestal_on', 'chest', 'chest_open', 'altar_off', 'altar_on',
