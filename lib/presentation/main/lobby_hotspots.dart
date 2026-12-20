@@ -2,6 +2,7 @@
 //
 // 잼민이 로비 HTML(wick_lobby_로비애니메이션)의 HOTSPOTS를 그대로 옮겼어요. 좌표는 그림(1280x720)을 1로 본 비율이에요.
 // 한 번 누르면 고르고(살짝 튀어나와요), 고른 것을 한 번 더 누르면 동작해요.
+// 12/20 시안님 결정: 이름표의 '로그'는 '도적', '키퍼'는 '수호자'로 불러요.
 // 데모는 골든 리트리버로만 해서, 다른 캐릭터는 '곧 만나요'를 보여 줘요(12/20).
 import 'dart:ui';
 
@@ -81,7 +82,7 @@ const List<LobbyHotspot> lobbyHotspots = [
   ),
   LobbyHotspot(
     id: 'retriever',
-    title: '골든 리트리버 · 등불 키퍼',
+    title: '골든 리트리버 · 등불 수호자',
     action: '[ 데모 캐릭터 ]',
     toast: '골든 리트리버가 등불을 들었어요. 가운데 문을 눌러 지하묘지로 가요.',
     cyan: false,
@@ -108,7 +109,7 @@ const List<LobbyHotspot> lobbyHotspots = [
   ),
   LobbyHotspot(
     id: 'cat',
-    title: '샴 고양이 · 그림자 로그',
+    title: '샴 고양이 · 그림자 도적',
     action: '곧 만나요',
     toast: '샴 고양이는 다음 업데이트에서 만나요. 데모는 골든 리트리버로 해요.',
     cyan: false,
