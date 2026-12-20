@@ -1,15 +1,15 @@
 // presentation 계층: 인트로(타이틀) 화면
 //
-// 12/20: 잼민이 인트로 HTML을 그대로 뽑은 그림을 차례로 보여 줘요(IntroTimeline·IntroFrames).
-// - 시간을 재서 지금 보여 줄 그림 번호를 골라요.
-// - 인트로 중에 화면을 누르면 연출을 건너뛰어요.
-// - 오른쪽 위 EN/KO 버튼을 누르면 제목이 WICK <-> 심지로 바뀌어요.
-// - 인트로가 끝난 뒤 START(시작)를 누르면 메인 화면(로비)으로 가요.
+// 12/20: 잼민이 새 인트로(원본 기반)로 바꿨어요. 골든 리트리버 타이틀 그림 한 장이 나와요.
+// - 화면 아무 곳이나 누르거나 Enter·Space를 누르면 시작해요.
+// - 철문이 열리며 화면이 문으로 다가가고, 바둑판 무늬로 검게 덮인 뒤 메인 화면(로비)으로 가요.
+import 'dart:ui' as ui;
+
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../infrastructure/intro/intro_frames.dart';
+import '../../infrastructure/intro/intro_art.dart';
 import '../app_routes.dart';
 import 'intro_painter.dart';
 import 'intro_timeline.dart';
@@ -21,25 +21,23 @@ class IntroScreen extends StatefulWidget {
   State<IntroScreen> createState() => _IntroScreenState();
 }
 
-class _IntroScreenState extends State<IntroScreen>
-    with SingleTickerProviderStateMixin {
+class _IntroScreenState extends State<IntroScreen> with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
-  double _t = 0;
-  double _skip = 0; // 건너뛰기를 누르면 이만큼 시간을 앞당겨요
-
-  /// 폰(브라우저) 언어가 한국어면 "심지", 아니면 "WICK"으로 시작해요.
-  late bool _english;
   final FocusNode _focus = FocusNode();
+  ui.Image? _image = IntroArt.title;
+  double _t = 0;
+  double? _startedAt; // 시작을 누른 때(초). 아직 안 눌렀으면 null
+  bool _left = false;
 
   @override
   void initState() {
     super.initState();
-    final lang = WidgetsBinding.instance.platformDispatcher.locale.languageCode;
-    _english = lang != 'ko';
-    _ticker = createTicker((elapsed) {
-      setState(() => _t = elapsed.inMicroseconds / 1e6 + _skip);
-    })
-      ..start();
+    _ticker = createTicker(_tick)..start();
+    if (_image == null) {
+      IntroArt.load().then((img) {
+        if (mounted && img != null) setState(() => _image = img);
+      });
+    }
   }
 
   @override
@@ -49,43 +47,26 @@ class _IntroScreenState extends State<IntroScreen>
     super.dispose();
   }
 
-  bool get _introDone => _t >= IntroTimeline.done;
+  double get _progress => _startedAt == null ? 0 : _t - _startedAt!;
 
-  /// 지금 언어의 그림 모음 (처음 부를 때 읽기 시작해요)
-  IntroFrames get _frames => IntroFrames.of(_english ? 'en' : 'ko', IntroTimeline.totalFrames);
-
-  void _skipIntro() {
-    _skip += IntroTimeline.done - _t;
-    setState(() => _t = IntroTimeline.done);
+  void _tick(Duration elapsed) {
+    setState(() => _t = elapsed.inMicroseconds / 1e6);
+    if (!_left && _startedAt != null && _progress >= IntroTimeline.end) {
+      _left = true;
+      // 인트로는 한 번만 보면 되니까, 메인(로비)으로 바꿔 끼워요(뒤로 가도 인트로로 안 돌아가요).
+      Navigator.of(context).pushReplacementNamed(AppRoutes.main);
+    }
   }
 
-  void _pressStart() {
-    // 인트로는 한 번만 보면 되니까, 메인(로비)으로 바꿔 끼워요(뒤로 가도 인트로로 안 돌아가요).
-    Navigator.of(context).pushReplacementNamed(AppRoutes.main);
-  }
-
-  void _onTap(Offset position, Size size) {
-    if (!_introDone) {
-      _skipIntro();
-      return;
-    }
-    final art = IntroLayout(size).toArt(position);
-    if (TitlePlacement.languageButton.inflate(3).contains(art)) {
-      setState(() => _english = !_english);
-    } else if (TitlePlacement.startButton.contains(art)) {
-      _pressStart();
-    }
+  void _start() {
+    if (_startedAt != null) return;
+    setState(() => _startedAt = _t);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.space) {
-      _introDone ? _pressStart() : _skipIntro();
-      return KeyEventResult.handled;
-    }
-    if (event.logicalKey == LogicalKeyboardKey.keyL) {
-      setState(() => _english = !_english); // L 키로 언어 바꾸기
+    if (event.logicalKey == LogicalKeyboardKey.enter || event.logicalKey == LogicalKeyboardKey.space) {
+      _start();
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -99,23 +80,13 @@ class _IntroScreenState extends State<IntroScreen>
         focusNode: _focus,
         autofocus: true,
         onKeyEvent: _onKey,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final size = constraints.biggest;
-            return GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (d) => _onTap(d.localPosition, size),
-              child: SizedBox.expand(
-                child: CustomPaint(
-                  painter: IntroPainter(
-                    t: _t,
-                    english: _english,
-                    frame: _frames[IntroTimeline.frameAt(_t)],
-                  ),
-                ),
-              ),
-            );
-          },
+        child: GestureDetector(
+          key: const Key('intro_touch_area'),
+          behavior: HitTestBehavior.opaque,
+          onTap: _start,
+          child: SizedBox.expand(
+            child: CustomPaint(painter: IntroPainter(t: _t, progress: _progress, image: _image)),
+          ),
         ),
       ),
     );

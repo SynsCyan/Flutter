@@ -6,8 +6,6 @@
 //     까마귀 → 까마귀 상인(강화) 화면, 철문 → 문이 열리고 1층 게임(무기방)으로 들어가요.
 //     골든 리트리버·다른 캐릭터 → 짧은 안내(데모는 골든 리트리버만)
 // - 왼쪽 위 집 그림 → 인트로, 오른쪽 위 톱니바퀴 → 설정
-import 'dart:ui' as ui;
-
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,7 +26,7 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   final LobbyScene _scene = LobbyScene();
   late final Ticker _ticker;
   Duration _last = Duration.zero;
-  ui.Image? _image = LobbyArt.background;
+  LobbyImages? _art = LobbyArt.current;
   String? _toast;
   double _toastLeft = 0;
 
@@ -36,9 +34,9 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
-    if (_image == null) {
-      LobbyArt.load().then((img) {
-        if (mounted && img != null) setState(() => _image = img);
+    if (_art == null) {
+      LobbyArt.load().then((art) {
+        if (mounted && art != null) setState(() => _art = art);
       });
     }
   }
@@ -126,7 +124,7 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
           behavior: HitTestBehavior.opaque,
           onTapUp: (d) => _onTap(d.localPosition, size),
           child: Stack(children: [
-            Positioned.fill(child: CustomPaint(painter: LobbyPainter(_scene, _image))),
+            Positioned.fill(child: CustomPaint(painter: LobbyPainter(_scene, _art))),
             if (sel != null)
               _LobbyLabel(
                 key: Key('lobby_label_${sel.id}'),

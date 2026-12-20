@@ -2,6 +2,8 @@
 //
 // 잼민이 로비 HTML(wick_lobby_로비애니메이션)의 HOTSPOTS를 그대로 옮겼어요. 좌표는 그림(1280x720)을 1로 본 비율이에요.
 // 한 번 누르면 고르고(살짝 튀어나와요), 고른 것을 한 번 더 누르면 동작해요.
+// 12/20 시안님 결정: 이름표의 '로그'는 '도적', '키퍼'는 '수호자'로 불러요.
+// 12/20 잼민이 새 로비: 떼어 낸 그림 6장의 자리(layer)를 더했어요. 누르는 자리(poly)는 그대로예요.
 // 데모는 골든 리트리버로만 해서, 다른 캐릭터는 '곧 만나요'를 보여 줘요(12/20).
 import 'dart:ui';
 
@@ -18,17 +20,21 @@ class LobbyHotspot {
       required this.anchor,
       required this.labelPos,
       required this.poly,
+      required this.layer,
       required this.scaleTarget,
       required this.yTarget});
   final String id, title, action, toast;
   final bool cyan;
   final LobbyAction kind;
   final Offset anchor, labelPos; // 비율(0~1)
-  final List<Offset> poly; // 비율(0~1)
+  final List<Offset> poly; // 비율(0~1), 누르는 자리
+  /// 떼어 낸 그림(`assets/ui/lobby_layer_<id>.png`)을 놓을 왼쪽 위 자리(그림 좌표)
+  final Offset layer;
   final double scaleTarget, yTarget;
 
   /// 그림 좌표(1280x720)로 바꾼 모양
   List<Offset> get pxPoly => [for (final p in poly) Offset(p.dx * lobbyW, p.dy * lobbyH)];
+
   Offset get pxAnchor => Offset(anchor.dx * lobbyW, anchor.dy * lobbyH);
 
   bool contains(Offset px) {
@@ -76,12 +82,13 @@ const List<LobbyHotspot> lobbyHotspots = [
       Offset(0.205, 0.660),
       Offset(0.218, 0.615)
     ],
+    layer: Offset(212, 416),
     scaleTarget: 1.13,
     yTarget: -10.0,
   ),
   LobbyHotspot(
     id: 'retriever',
-    title: '골든 리트리버 · 등불 키퍼',
+    title: '골든 리트리버 · 등불 수호자',
     action: '[ 데모 캐릭터 ]',
     toast: '골든 리트리버가 등불을 들었어요. 가운데 문을 눌러 지하묘지로 가요.',
     cyan: false,
@@ -103,12 +110,13 @@ const List<LobbyHotspot> lobbyHotspots = [
       Offset(0.340, 0.630),
       Offset(0.342, 0.580)
     ],
+    layer: Offset(408, 383),
     scaleTarget: 1.13,
     yTarget: -10.0,
   ),
   LobbyHotspot(
     id: 'cat',
-    title: '샴 고양이 · 그림자 로그',
+    title: '샴 고양이 · 그림자 도적',
     action: '곧 만나요',
     toast: '샴 고양이는 다음 업데이트에서 만나요. 데모는 골든 리트리버로 해요.',
     cyan: false,
@@ -131,6 +139,7 @@ const List<LobbyHotspot> lobbyHotspots = [
       Offset(0.570, 0.650),
       Offset(0.572, 0.595)
     ],
+    layer: Offset(721, 378),
     scaleTarget: 1.13,
     yTarget: -10.0,
   ),
@@ -158,6 +167,7 @@ const List<LobbyHotspot> lobbyHotspots = [
       Offset(0.692, 0.668),
       Offset(0.702, 0.628)
     ],
+    layer: Offset(861, 431),
     scaleTarget: 1.13,
     yTarget: -10.0,
   ),
@@ -185,6 +195,7 @@ const List<LobbyHotspot> lobbyHotspots = [
       Offset(0.822, 0.505),
       Offset(0.830, 0.465)
     ],
+    layer: Offset(954, 295),
     scaleTarget: 1.10,
     yTarget: -8.0,
   ),
@@ -214,6 +225,7 @@ const List<LobbyHotspot> lobbyHotspots = [
       Offset(0.396, 0.215),
       Offset(0.442, 0.155)
     ],
+    layer: Offset(468, 88),
     scaleTarget: 1.075,
     yTarget: -7.0,
   ),
