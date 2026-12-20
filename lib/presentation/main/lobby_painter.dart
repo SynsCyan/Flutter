@@ -271,7 +271,8 @@ class LobbyPainter extends CustomPainter {
   }
 
   // ── 고른 곳 다시 그리기 ──
-  Path _poly(LobbyHotspot h) => Path()..addPolygon(h.pxPoly, true);
+  // 12/20 시안님 요청: 둘레선은 누르는 다각형 대신 캐릭터 실루엣을 살짝 크게 딴 모양으로 그려요.
+  Path _poly(LobbyHotspot h) => Path()..addPolygon(h.pxOutline, true);
 
   void _popped(Canvas c, LobbyHotspot h, HotspotSpring st, double t) {
     if (st.alpha <= 0.02) return;
@@ -286,12 +287,12 @@ class LobbyPainter extends CustomPainter {
     final path = _poly(h);
     Paint stroke(Color col, double w, double alpha) => Paint()
       ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.miter
+      ..strokeJoin = StrokeJoin.round
       ..strokeWidth = w
       ..color = col.withValues(alpha: col.a * alpha);
-    c.drawPath(path, stroke(glow, 18, st.alpha * (0.7 + 0.3 * math.sin(t * 5))));
-    c.drawPath(path, stroke(rimMid, 9, st.alpha));
-    c.drawPath(path, stroke(rimIn, 4, st.alpha));
+    c.drawPath(path, stroke(glow, 14, st.alpha * (0.7 + 0.3 * math.sin(t * 5))));
+    c.drawPath(path, stroke(rimMid, 7, st.alpha));
+    c.drawPath(path, stroke(rimIn, 3, st.alpha));
     c.save();
     c.clipPath(path);
     _base(c);
