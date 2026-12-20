@@ -58,13 +58,13 @@ void main() {
     expect(find.byKey(const Key('lobby_toast')), findsNothing);
   });
 
-  testWidgets('까마귀를 두 번 누르면 까마귀 상인으로 가고, 뒤로 가면 메인으로 와요', (tester) async {
+  testWidgets('까마귀를 두 번 누르면 까마귀 상인으로 가고, 닫기를 누르면 메인으로 와요', (tester) async {
     await openMain(tester);
     await tapArt(tester, center('raven'));
     await tapArt(tester, center('raven'));
     await wait(tester);
     expect(find.byType(RavenMerchantPage), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byKey(const Key('shop_close'))); // 닫기(X)
     await wait(tester);
     expect(find.byType(MainPage), findsOneWidget);
   });

@@ -6,6 +6,7 @@ import 'package:hello_world/domain/game/floor_map.dart';
 import 'package:hello_world/domain/game/geometry.dart';
 import 'package:hello_world/domain/game/owl_figurine.dart';
 import 'package:hello_world/domain/game/relic.dart';
+import 'package:hello_world/domain/game/special_rooms.dart';
 import 'package:hello_world/infrastructure/game/prefs_ash_vault.dart';
 import 'package:hello_world/presentation/app_routes.dart';
 import 'package:hello_world/presentation/game/game_page.dart';
@@ -66,7 +67,7 @@ void main() {
     expect(find.text('[성공]'), findsNothing);
   });
 
-  testWidgets('올빼미 상점 창에서 유물 팔기 버튼을 누르면 재 +5, 유물이 사라져요', (tester) async {
+  testWidgets('올빼미 상점 [팔기] 탭에서 유물을 골라 팔면 재 +5, 유물이 사라져요', (tester) async {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -81,10 +82,12 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: GamePage(initialRun: run, vault: MemoryAshVault())));
     await tester.pump(const Duration(milliseconds: 100));
     final ash = run.ashCarried;
+    await tester.tap(find.byKey(const Key('shop_tab_1'))); // [팔기] 탭
+    await tester.pump(const Duration(milliseconds: 50));
     expect(find.byKey(const Key('sell_glassShade')), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('sell_glassShade')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('sell_glassShade')));
+    await tester.tap(find.byKey(const Key('sell_glassShade'))); // 고르기
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.byKey(const Key('shop_buy'))); // [팔기] 버튼
     await tester.pump(const Duration(milliseconds: 50));
     expect(run.ashCarried, ash + 5);
     expect(run.relics, isEmpty);
@@ -165,6 +168,28 @@ void main() {
     expect(find.byKey(const Key('hud_traits')), findsOneWidget);
     expect(find.text('· ${Trait.lastFlame.koreanName}'), findsOneWidget);
     expect(find.text('2층부터 적용'), findsOneWidget);
+  });
+
+  testWidgets('올빼미 상점 [사기] 탭: 기름을 고르고 [사기]를 누르면 재가 줄고 기름이 차요', (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final run = FloorRun.start(seed: 3);
+    rooms.goToRoom(run, RoomType.owlShop);
+    run.player.pos = run.owlPos! + const Vec(0, 14);
+    run.update(1 / 60, GameInput()..pressSpecial());
+    run.ashCarried = 20;
+    run.lantern.oil = 10;
+
+    await tester.pumpWidget(MaterialApp(home: GamePage(initialRun: run, vault: MemoryAshVault())));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('shop_oil'))); // 첫 칸은 이미 골라져 있어서 바로 사요
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(run.ashCarried, 20 - ShopItem.oil.price);
+    expect(run.lantern.oil, greaterThan(10));
+    await tester.tap(find.byKey(const Key('shop_close')));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(run.phase, RunPhase.playing);
   });
 }
 
