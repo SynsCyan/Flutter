@@ -1,14 +1,15 @@
 // presentation 계층: 인트로(타이틀) 화면
 //
-// - 시간을 재서 IntroPainter에게 "지금 몇 초야"를 알려 줘요.
+// 12/20: 잼민이 인트로 HTML을 그대로 뽑은 그림을 차례로 보여 줘요(IntroTimeline·IntroFrames).
+// - 시간을 재서 지금 보여 줄 그림 번호를 골라요.
 // - 인트로 중에 화면을 누르면 연출을 건너뛰어요.
 // - 오른쪽 위 EN/KO 버튼을 누르면 제목이 WICK <-> 심지로 바뀌어요.
-// - 인트로가 끝난 뒤 START를 누르면 홈 화면(HomePage)으로 가요.
-//   (글자는 모두 도트로 직접 그려서, 글꼴 파일이 없어도 돼요.)
+// - 인트로가 끝난 뒤 START(시작)를 누르면 메인 화면(로비)으로 가요.
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../infrastructure/intro/intro_frames.dart';
 import '../app_routes.dart';
 import 'intro_painter.dart';
 import 'intro_timeline.dart';
@@ -50,14 +51,17 @@ class _IntroScreenState extends State<IntroScreen>
 
   bool get _introDone => _t >= IntroTimeline.done;
 
+  /// 지금 언어의 그림 모음 (처음 부를 때 읽기 시작해요)
+  IntroFrames get _frames => IntroFrames.of(_english ? 'en' : 'ko', IntroTimeline.totalFrames);
+
   void _skipIntro() {
     _skip += IntroTimeline.done - _t;
     setState(() => _t = IntroTimeline.done);
   }
 
   void _pressStart() {
-    // 인트로는 한 번만 보면 되니까, 홈으로 바꿔 끼워요(뒤로 가도 인트로로 안 돌아가요).
-    Navigator.of(context).pushReplacementNamed(AppRoutes.home);
+    // 인트로는 한 번만 보면 되니까, 메인(로비)으로 바꿔 끼워요(뒤로 가도 인트로로 안 돌아가요).
+    Navigator.of(context).pushReplacementNamed(AppRoutes.main);
   }
 
   void _onTap(Offset position, Size size) {
@@ -106,6 +110,7 @@ class _IntroScreenState extends State<IntroScreen>
                   painter: IntroPainter(
                     t: _t,
                     english: _english,
+                    frame: _frames[IntroTimeline.frameAt(_t)],
                   ),
                 ),
               ),

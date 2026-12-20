@@ -19,8 +19,14 @@ class WickSprites {
   static final List<String> names = [
     // 바닥·벽·문
     'floor_0', 'floor_1', 'floor_cracked', 'floor_rubble', 'floor_moss',
-    'wall_face', 'wall_face_moss', 'wall_side_l', 'wall_side_r', 'wall_bricks',
-    'door_open', 'door_barred', 'stairs',
+    // 방 테두리·문·위쪽 벽 장식은 잼민이 통합 목업을 자른 그림이에요(12/20, tool/art/slice_frame.py).
+    'wall_bricks', 'stairs',
+    'frame_top_rim', 'frame_top_face', 'frame_bottom_rim', 'frame_bottom_face',
+    'frame_left_outer', 'frame_left_inner', 'frame_right_outer', 'frame_right_inner',
+    for (final d in ['up', 'down', 'left', 'right'])
+      for (final st in ['closed', 'open']) 'door_${d}_$st',
+    'wall_torch', 'wall_banner', 'wall_chain', 'wall_candle_niche', 'wall_skull_niche', 'wall_cobweb', 'wall_cobweb_r',
+    'wall_cobweb_bl', 'wall_cobweb_br',
     // 묘지 소품·방 물건
     'grave_0', 'grave_1', 'grave_2', 'candles', 'bones',
     'pedestal_off', 'pedestal_on', 'chest', 'chest_open', 'altar_off', 'altar_on',
