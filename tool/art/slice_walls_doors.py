@@ -98,7 +98,7 @@ for c, n in enumerate(deco_names):
 top = load("doors_top.png")
 # 칸 x 8~328, y 43~351. 아치 틀은 칸 안 x 55~275, 위 벽 띠 아래 y 75부터 바닥까지.
 for x0, name in ((8, "door_up_closed"), (344, "door_up_open")):
-    arch = top.crop((x0 + 55, 43 + 75, x0 + 275, 351))
+    arch = top.crop((x0 + 55, 43 + 75, x0 + 275, 346))  # 맨 아래 분홍 줄은 빼요
     save(shrink_rgb(arch, (32, 26), colors=16), name)
 
 # ── 옆 문 (08 시트): 왼쪽 문은 683~857, 1023~1199 / 오른쪽 문은 1531~1707, 1873~2048 ──
