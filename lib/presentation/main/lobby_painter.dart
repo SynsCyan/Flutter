@@ -4,10 +4,10 @@
 // 1) 로비 그림  2) 가운데 철문(닫힘·열림)  3) 별·모닥불·불티·등불·까마귀 구슬
 // 4) 고른 곳은 어둡게 깐 뒤 테두리 빛과 함께 살짝 키워 다시 그려요  5) 입장할 때 바둑판 무늬로 검게 덮어요
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../infrastructure/lobby/lobby_art.dart';
 import 'lobby_hotspots.dart';
 import 'lobby_scene.dart';
 
@@ -28,9 +28,9 @@ const Rect lobbyHomeButton = Rect.fromLTWH(22, 22, 76, 74);
 const Rect lobbySettingButton = Rect.fromLTWH(1182, 22, 76, 74);
 
 class LobbyPainter extends CustomPainter {
-  LobbyPainter(this.scene, this.image);
+  LobbyPainter(this.scene, this.art);
   final LobbyScene scene;
-  final ui.Image? image;
+  final LobbyImages? art;
 
   static final Paint _pix = Paint()
     ..filterQuality = FilterQuality.none
@@ -52,6 +52,7 @@ class LobbyPainter extends CustomPainter {
     canvas.clipRect(const Rect.fromLTWH(0, 0, lobbyW, lobbyH));
     final t = scene.t;
     _base(canvas);
+    _idleBob(canvas, t);
     _gateOverlay(canvas, t);
     _ambient(canvas, t);
     var focus = 0.0;
@@ -69,8 +70,24 @@ class LobbyPainter extends CustomPainter {
     canvas.restore();
   }
 
+  // 캐릭터 넷은 고르지 않았을 때 1픽셀씩 숨 쉬듯 위아래로 움직여요(잼민이 새 로비와 같게).
+  static const _bobPhase = {'fox': 0.0, 'retriever': 1.4, 'cat': 2.7, 'bear': 4.1};
+
+  void _idleBob(Canvas c, double t) {
+    final a = art;
+    if (a == null) return;
+    for (final e in _bobPhase.entries) {
+      if (e.key == scene.selectedId) continue;
+      final bob = (math.sin(t * 2.2 + e.value) * 1.0).roundToDouble();
+      final img = a.layers[e.key];
+      if (bob == 0 || img == null) continue;
+      final at = lobbyHotspots.firstWhere((h) => h.id == e.key).layer;
+      c.drawImage(img, at + Offset(0, bob), _pix);
+    }
+  }
+
   void _base(Canvas canvas) {
-    final img = image;
+    final img = art?.background;
     if (img == null) return;
     canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
         const Rect.fromLTWH(0, 0, lobbyW, lobbyH), _pix);
@@ -271,31 +288,35 @@ class LobbyPainter extends CustomPainter {
   }
 
   // ── 고른 곳 다시 그리기 ──
-  // 12/20 시안님 요청: 둘레선은 누르는 다각형 대신 캐릭터 실루엣을 살짝 크게 딴 모양으로 그려요.
-  Path _poly(LobbyHotspot h) => Path()..addPolygon(h.pxOutline, true);
-
+  // 12/20 잼민이 새 로비: 떼어 낸 그림을 다시 그리고, 그 모양 그대로 넓힌 둘레 빛을 깔아요
+  // (시안님 요청 "외형선을 캐릭터 외형선보다 살짝 크게"). 그림이 없으면 누르는 다각형으로 대신해요.
   void _popped(Canvas c, LobbyHotspot h, HotspotSpring st, double t) {
     if (st.alpha <= 0.02) return;
     final a = h.pxAnchor;
-    final glow = h.cyan ? const Color.fromRGBO(92, 225, 230, 0.34) : const Color.fromRGBO(255, 199, 90, 0.30);
-    final rimMid = h.cyan ? const Color(0xFF5CE1E6) : const Color(0xFFFFC75A);
-    final rimIn = h.cyan ? const Color(0xFFE2FEFF) : const Color(0xFFFFF6D2);
     c.save();
     c.translate(a.dx, a.dy + st.y);
     c.scale(st.scale);
     c.translate(-a.dx, -a.dy);
-    final path = _poly(h);
-    Paint stroke(Color col, double w, double alpha) => Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = w
-      ..color = col.withValues(alpha: col.a * alpha);
-    c.drawPath(path, stroke(glow, 14, st.alpha * (0.7 + 0.3 * math.sin(t * 5))));
-    c.drawPath(path, stroke(rimMid, 7, st.alpha));
-    c.drawPath(path, stroke(rimIn, 3, st.alpha));
-    c.save();
-    c.clipPath(path);
-    _base(c);
+    final layer = art?.layers[h.id];
+    final rim = art?.rims[h.id];
+    final glow = art?.glows[h.id];
+    if (layer != null && rim != null && glow != null) {
+      const pad = Offset(LobbyImages.rimPad, LobbyImages.rimPad);
+      final glowAlpha = st.alpha * (0.65 + 0.35 * math.sin(t * 5));
+      c.drawImage(glow, h.layer - pad, Paint()
+        ..filterQuality = FilterQuality.none
+        ..color = Color.fromRGBO(255, 255, 255, glowAlpha.clamp(0.0, 1.0)));
+      final fade = Paint()
+        ..filterQuality = FilterQuality.none
+        ..color = Color.fromRGBO(255, 255, 255, st.alpha.clamp(0.0, 1.0));
+      c.drawImage(rim, h.layer - pad, fade);
+      c.drawImage(layer, h.layer, fade);
+    } else {
+      c.save();
+      c.clipPath(Path()..addPolygon(h.pxPoly, true));
+      _base(c);
+      c.restore();
+    }
     if (h.id == 'gate') {
       _gateOverlay(c, t);
       final gp = 0.5 + 0.5 * math.sin(t * 3.0);
@@ -306,7 +327,6 @@ class LobbyPainter extends CustomPainter {
       c.drawRect(const Rect.fromLTWH(765, 262, 40, 40), p);
     }
     if (h.id == 'raven') _orb(c, t, 1.05);
-    c.restore();
     c.restore();
   }
 

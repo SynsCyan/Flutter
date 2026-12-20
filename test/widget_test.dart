@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hello_world/main.dart';
 import 'package:hello_world/presentation/game/game_page.dart';
-import 'package:hello_world/presentation/intro/intro_painter.dart';
 import 'package:hello_world/presentation/intro/intro_screen.dart';
 import 'package:hello_world/presentation/main/lobby_hotspots.dart';
 import 'package:hello_world/presentation/main/lobby_painter.dart';
@@ -14,24 +13,23 @@ Future<void> wait(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 1));
 }
 
-/// 인트로를 건너뛰고 START를 눌러요.
+/// 인트로 화면을 눌러 시작하고, 문이 열려 로비로 갈 때까지 기다려요.
 Future<void> pressStart(WidgetTester tester) async {
-  await tester.tap(find.byType(IntroScreen)); // 연출 건너뛰기
-  await tester.pump();
-  final layout = IntroLayout(tester.getSize(find.byType(IntroScreen)));
-  await tester.tapAt(
-    layout.offset + TitlePlacement.startButton.center * layout.scale,
-  );
+  await tester.tap(find.byKey(const Key('intro_touch_area')));
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
   await wait(tester);
 }
 
 void main() {
-  testWidgets('인트로 화면이 뜨고, 끝까지 재생돼도 문제없어요', (tester) async {
+  testWidgets('인트로 화면은 누르기 전까지 그대로 있어요', (tester) async {
     await tester.pumpWidget(const WickApp());
     expect(find.byType(IntroScreen), findsOneWidget);
-    for (var i = 0; i < 90; i++) {
+    for (var i = 0; i < 50; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+    expect(find.byType(IntroScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
