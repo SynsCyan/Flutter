@@ -17,6 +17,9 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sprites/
+    - assets/ui/
+    - assets/intro/ko/
+    - assets/intro/en/
 dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:

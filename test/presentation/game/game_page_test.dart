@@ -11,6 +11,8 @@ import 'package:hello_world/presentation/app_routes.dart';
 import 'package:hello_world/presentation/game/game_page.dart';
 import 'package:hello_world/presentation/game/hud_panels.dart';
 import 'package:hello_world/presentation/game/touch_controls.dart';
+import 'package:hello_world/presentation/main/lobby_hotspots.dart';
+import 'package:hello_world/presentation/main/lobby_painter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/game/special_rooms_test.dart' as rooms;
@@ -42,17 +44,24 @@ void main() {
     expect(find.text('일시정지'), findsNothing);
   });
 
-  testWidgets('메인에서 게임 시작을 누르면 바로 1층 게임이 열려요', (tester) async {
+  testWidgets('메인(로비)에서 철문을 두 번 누르면 1층 게임이 열려요', (tester) async {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final routes = Map.of(AppRoutes.table)
       ..[AppRoutes.game] = (_) => GamePage(seed: 3, vault: MemoryAshVault());
     await tester.pumpWidget(MaterialApp(initialRoute: AppRoutes.main, routes: routes));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('main_start_game_button')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 1000));
+    await tester.pump(const Duration(milliseconds: 300));
+    final box = find.byKey(const Key('lobby_touch_area'));
+    final l = LobbyLayout(tester.getSize(box));
+    final gate = lobbyHotspots.firstWhere((h) => h.id == 'gate').pxAnchor - const Offset(0, 40);
+    for (var i = 0; i < 2; i++) {
+      await tester.tapAt(l.toScreen(gate));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    for (var i = 0; i < 50; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     expect(find.byType(GamePage), findsOneWidget);
     expect(find.text('[성공]'), findsNothing);
   });
