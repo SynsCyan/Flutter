@@ -290,6 +290,11 @@ class WorldPainter {
     _fill(canvas, 'frame_top_rim', Rect.fromLTRB(-side, -16, w + side, -16 + rim), Offset(w / 2, -16));
     _fill(
         canvas, 'frame_bottom_rim', Rect.fromLTRB(-side, h + 16 - rim, w + side, h + 16), Offset(w / 2, h + 16 - rim));
+    // 4) 네 바깥 모서리: 위·아래 줄과 옆 큰 돌이 만나는 곳이 깨져 보여서(12/21 시안님 사진)
+    //    13x13 정사각형 돌로 덮어요.
+    for (final c in [Offset(-12, -17), Offset(w - 1, -17), Offset(-12, h + 4), Offset(w - 1, h + 4)]) {
+      _at(canvas, 'frame_corner', c.dx, c.dy);
+    }
 
     // 위·아래 벽 장식: 문 근처를 빼고 두 칸 간격 자리에 골라 걸어요.
     final dark = run.room.type.isDark;
