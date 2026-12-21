@@ -352,7 +352,8 @@ class WorldPainter {
         case Dir.down:
           deco('door_down_$st', cx, h - t);
         case Dir.left:
-          _at(canvas, 'door_left_$st', t - 21, cy - 24);
+          // 옆문 폭 16(12/21): 안쪽 벽 끝에 맞춰 바깥쪽으로 그려요.
+          _at(canvas, 'door_left_$st', t - (WickSprites.current?['door_left_$st']?.width ?? 16), cy - 24);
         case Dir.right:
           _at(canvas, 'door_right_$st', w - t, cy - 24);
       }

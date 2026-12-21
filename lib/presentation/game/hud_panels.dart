@@ -114,15 +114,50 @@ class _PanelBgPainter extends CustomPainter {
 }
 
 /// 칸 테두리(무기·재·스텟·미니맵·유물 칸): HUD 프레임의 미니맵 칸 그림을 9칸으로 늘려요.
-const BoxDecoration hudBox = BoxDecoration(
-  color: Color(0xFF0B0B18),
-  image: DecorationImage(
-    image: AssetImage('assets/ui/hud/box.png'),
-    centerSlice: Rect.fromLTRB(18, 18, 137, 138),
-    scale: 2.2,
-    filterQuality: FilterQuality.none,
-  ),
-);
+/// 12/21: 웹에서 이미지 장식(centerSlice+scale)이 큰 칸에서 테두리를 두껍게 늘려 그려서(시안님 사진),
+/// 판 바탕처럼 캔버스를 줄인 뒤 drawImageNine으로 직접 그려요.
+const Decoration hudBox = _HudBoxDecoration();
+
+class _HudBoxDecoration extends Decoration {
+  const _HudBoxDecoration();
+
+  /// 그림 픽셀 2.2개가 화면 1칸이에요(테두리 두께 약 8).
+  static const double scale = 2.2;
+  static const Rect center = Rect.fromLTRB(18, 18, 137, 138);
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _HudBoxPainter();
+}
+
+class _HudBoxPainter extends BoxPainter {
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final size = configuration.size;
+    if (size == null || size.isEmpty) return;
+    final rect = offset & size;
+    canvas.drawRect(rect.deflate(2), Paint()..color = const Color(0xFF0B0B18));
+    final img = WickSprites.current?['hud_box'];
+    if (img == null) {
+      canvas.drawRect(
+          rect.deflate(1),
+          Paint()
+            ..color = const Color(0xFF6E7896)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2);
+      return;
+    }
+    const s = 1 / _HudBoxDecoration.scale;
+    // 칸이 테두리 두 배보다 작으면 테두리도 같이 줄여요.
+    final fit = math.min(1.0, math.min(size.width / (36 * s), size.height / (36 * s)));
+    final k = s * fit;
+    canvas.save();
+    canvas.translate(rect.left, rect.top);
+    canvas.scale(k);
+    canvas.drawImageNine(img, _HudBoxDecoration.center, Rect.fromLTWH(0, 0, size.width / k, size.height / k),
+        Paint()..filterQuality = FilterQuality.none);
+    canvas.restore();
+  }
+}
 
 /// 왼쪽 판 위쪽: 영혼 불꽃, 기름, 공포, 무기.
 class LeftHudPanel extends StatelessWidget {
@@ -396,7 +431,8 @@ class RightHudPanel extends StatelessWidget {
             height: math.max(0, l.rightInfoBottom - (l.gap * 2.5 + l.pauseSize + cell * FloorMap.gridSize + 20)),
             child: Container(
               key: const Key('hud_relics'),
-              padding: const EdgeInsets.all(7),
+              // 테두리 두께(약 8)보다 넉넉히 띄워서 글자가 테두리에 안 걸쳐요(12/21).
+              padding: const EdgeInsets.fromLTRB(10, 10, 9, 9),
               decoration: hudBox,
               child: ClipRect(
                 child: OverflowBox(
