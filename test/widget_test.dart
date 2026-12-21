@@ -13,8 +13,10 @@ Future<void> wait(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 1));
 }
 
-/// 인트로 화면을 눌러 시작하고, 문이 열려 로비로 갈 때까지 기다려요.
+/// 인트로 화면을 눌러 연출을 건너뛰고, 한 번 더 눌러 시작해서 문이 열려 로비로 갈 때까지 기다려요.
 Future<void> pressStart(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('intro_touch_area')));
+  await tester.pump(const Duration(milliseconds: 100));
   await tester.tap(find.byKey(const Key('intro_touch_area')));
   for (var i = 0; i < 20; i++) {
     await tester.pump(const Duration(milliseconds: 100));
@@ -49,9 +51,9 @@ void main() {
     // 가운데 철문을 두 번 눌러요(한 번은 고르기, 한 번은 입장).
     final box = find.byKey(const Key('lobby_touch_area'));
     final l = LobbyLayout(tester.getSize(box));
-    final gate = lobbyHotspots.firstWhere((h) => h.id == 'gate').pxAnchor;
+    final gate = LobbyGate.center;
     for (var i = 0; i < 2; i++) {
-      await tester.tapAt(l.toScreen(gate - const Offset(0, 40)));
+      await tester.tapAt(l.toScreen(gate));
       await tester.pump(const Duration(milliseconds: 100));
     }
     for (var i = 0; i < 50; i++) {

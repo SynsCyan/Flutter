@@ -20,6 +20,8 @@ flutter:
     - assets/ui/
     - assets/ui/shop/
     - assets/ui/hud/
+    - assets/ui/lobby/
+    - assets/ui/intro/
 dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:

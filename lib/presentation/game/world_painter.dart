@@ -46,11 +46,15 @@ class WorldPainter {
     canvas.save();
     canvas.translate(cam.x.roundToDouble(), cam.y.roundToDouble());
     _tiles(canvas, run);
+    _decor(canvas, run, flat: true);
     _pedestal(canvas, run);
+    _decor(canvas, run);
     _specialObjects(canvas, run, t);
     _altarAndStairs(canvas, run, t);
     for (final w in run.puddles) {
       if (!run.isVisible(w.pos)) continue;
+      // 잼민이 촛농 웅덩이 2종(12/20). 자리마다 하나를 골라요.
+      if (_spr(canvas, 'wax_${_hash(w.pos.x.round(), w.pos.y.round()) % 2}', _o(w.pos))) continue;
       canvas.drawOval(Rect.fromCenter(center: _o(w.pos), width: 13, height: 9), Paint()..color = WickColors.wax);
     }
     for (final d in run.drops) {
@@ -63,6 +67,11 @@ class WorldPainter {
       final bob = math.sin(t * 6 + d.pos.x) * 1;
       // 영혼은 체력 칸과 같은 불꽃 그림으로 보여 줘요(방 정리 보상이 눈에 띄게, 12/19).
       if (d.kind == DropKind.soulShard && _sprSized(canvas, 'flame_lit', _o(d.pos + Vec(0, bob)), 10)) continue;
+      // 기름 방울·재 한 줌 그림(12/20)
+      if (d.kind != DropKind.soulShard &&
+          _spr(canvas, d.kind == DropKind.oil ? 'drop_oil' : 'drop_ash', _o(d.pos + Vec(0, bob)))) {
+        continue;
+      }
       canvas.drawRect(Rect.fromCenter(center: _o(d.pos + Vec(0, bob)), width: 5, height: 5), Paint()..color = c);
     }
     for (final e in run.enemies) {
@@ -74,13 +83,18 @@ class WorldPainter {
     _frontPass = true;
     _gravesInFront(canvas, run);
     _pedestal(canvas, run);
+    _decor(canvas, run);
     _specialObjects(canvas, run, t);
     _altarAndStairs(canvas, run, t);
     _frontPass = false;
     for (final p in run.projectiles) {
+      // 날아가는 불꽃 3장을 돌려 가며 날아가는 쪽으로 돌려 그려요(12/20).
+      final f = ((t * 14).floor() + p.pos.x.round()) % 3;
+      if (_spr(canvas, 'fx_bolt_$f', _o(p.pos), rotation: p.velocity.angle)) continue;
       canvas.drawCircle(_o(p.pos), 2.5, Paint()..color = WickColors.flame);
       canvas.drawCircle(_o(p.pos), 1.2, Paint()..color = WickColors.text);
     }
+    _effects(canvas, run);
     canvas.restore();
 
     if (run.room.type.isDark) _darkness(canvas, run, cam, t);
@@ -413,6 +427,36 @@ class WorldPainter {
   }
 
   /// 플레이어 바로 아래 줄의 묘비를 플레이어 위에 다시 그려요.
+  /// 상점방·보물방 장식. [flat]이면 바닥에 깔리는 것만, 아니면 서 있는 것을 이번 차례(앞·뒤)에 맞춰 그려요.
+  static void _decor(Canvas canvas, FloorRun run, {bool flat = false}) {
+    for (final d in run.decor) {
+      if (d.flat != flat) continue;
+      if (!flat && !_inPass(run, d.bottom)) continue;
+      if (!run.isVisible(Vec(d.x, d.bottom - 6), margin: 14)) continue;
+      _spr(canvas, d.sprite, Offset(d.x, d.bottom), bottom: true);
+    }
+  }
+
+  /// 맞음 불꽃(3장)·처치 연기(3장). 연기는 끝으로 갈수록 옅어져요.
+  static void _effects(Canvas canvas, FloorRun run) {
+    for (final f in run.effects) {
+      final n = (f.progress * 3).floor().clamp(0, 2);
+      final name = f.kind == EffectKind.hit ? 'fx_hit_$n' : 'fx_smoke_$n';
+      final img = WickSprites.current?[name];
+      if (img == null) continue;
+      final w = img.width.toDouble(), h = img.height.toDouble();
+      final alpha = f.kind == EffectKind.smoke ? (1.2 - f.progress).clamp(0.0, 1.0) : 1.0;
+      final at = _o(f.pos) - (f.kind == EffectKind.smoke ? const Offset(0, 4) : Offset.zero);
+      canvas.drawImageRect(
+          img,
+          Rect.fromLTWH(0, 0, w, h),
+          Rect.fromCenter(center: at, width: w, height: h),
+          Paint()
+            ..filterQuality = FilterQuality.none
+            ..color = Color.fromRGBO(255, 255, 255, alpha));
+    }
+  }
+
   static void _gravesInFront(Canvas canvas, FloorRun run) {
     if (!_hasSprites) return;
     final l = run.layout;
@@ -442,7 +486,9 @@ class WorldPainter {
       canvas.drawRect(
           Rect.fromCenter(center: _o(p + const Vec(0, 3)), width: 14, height: 8), Paint()..color = WickColors.pedestal);
     }
-    if (w != null) {
+    if (w != null && _spr(canvas, w.isTwoHanded ? 'weapon_two' : 'weapon_one', _o(p - const Vec(0, 9)))) {
+      _text(canvas, w.koreanName, _o(p + const Vec(0, 13)), 6, WickColors.text, center: true);
+    } else if (w != null) {
       final len = w.isTwoHanded ? 14.0 : 9.0;
       canvas.drawRect(Rect.fromCenter(center: _o(p - Vec(0, len / 2 + 5)), width: 2, height: len),
           Paint()..color = const Color(0xFFD8DCE6));
@@ -615,23 +661,29 @@ class WorldPainter {
     if (p.isPickingUp) {
       // 아이템을 머리 위로 들어요(첫 테스트 후기 12/19).
       if (!_spr(canvas, 'hero_pickup', feet, bottom: true)) return false;
-      _pickupItem(canvas, p.pickupShow, feet - const Offset(0, 22), t, run.lastRelic?.name);
+      _pickupItem(canvas, p.pickupShow, feet - const Offset(0, 22), t, run.lastRelic?.name, p.weapon.isTwoHanded);
       return true;
     }
     if (p.isSidestepping) {
       name = p.sidestepDir.x < 0 ? 'hero_dash_left' : 'hero_dash_right';
-    } else if (p.swingTimer > 0) {
-      name = 'hero_attack_$d';
-    } else if (moving && (_walkClock * 6).floor().isOdd) {
-      name = 'hero_${d}_1'; // 옆으로 걸을 때도 둘째 칸이 있어요(12/19)
     } else {
-      name = 'hero_${d}_0';
+      // 양손검을 들면 잼민이 양손검 루멘 그림으로 바꿔요(12/20). 그림이 없으면 예전 그림.
+      final two = p.weapon.isTwoHanded && WickSprites.current?['hero2h_${d}_0'] != null;
+      final pre = two ? 'hero2h' : 'hero';
+      if (p.swingTimer > 0) {
+        name = '${pre}_attack_$d';
+      } else if (moving && (_walkClock * 6).floor().isOdd) {
+        name = '${pre}_${d}_1'; // 옆으로 걸을 때도 둘째 칸이 있어요(12/19)
+      } else {
+        name = '${pre}_${d}_0';
+      }
     }
     return _spr(canvas, name, feet, bottom: true);
   }
 
   /// 머리 위로 든 물건. 반짝이는 빛 위에 물건 모양을 작게 그려요.
-  static void _pickupItem(Canvas canvas, PickupShow? what, Offset at, double t, [String? relic]) {
+  static void _pickupItem(Canvas canvas, PickupShow? what, Offset at, double t,
+      [String? relic, bool weaponTwo = false]) {
     final glow = 0.35 + 0.15 * math.sin(t * 10);
     canvas.drawCircle(at, 7, Paint()..color = WickColors.lanternGlow.withValues(alpha: glow));
     switch (what) {
@@ -655,10 +707,15 @@ class WorldPainter {
               ..strokeWidth = 1);
         return;
       case PickupShow.weapon:
+        if (_spr(canvas, weaponTwo ? 'weapon_two' : 'weapon_one', at)) return;
         canvas.drawRect(Rect.fromCenter(center: at, width: 2, height: 9), Paint()..color = const Color(0xFFD8DCE6));
         canvas.drawRect(Rect.fromCenter(center: at + const Offset(0, 3), width: 6, height: 2),
             Paint()..color = const Color(0xFF8A5A2B));
         return;
+      case PickupShow.oil:
+        if (_spr(canvas, 'drop_oil', at)) return;
+      case PickupShow.ash:
+        if (_spr(canvas, 'drop_ash', at)) return;
       default:
         break;
     }
@@ -677,8 +734,12 @@ class WorldPainter {
       final w = p.weapon;
       final reach = w.reachTiles * tileSize;
       final sweep = w.arcDegrees * math.pi / 180;
-      canvas.drawArc(Rect.fromCircle(center: c, radius: reach), p.swingAngle - sweep / 2, sweep, true,
-          Paint()..color = WickColors.swing.withValues(alpha: (p.swingTimer / 0.15) * 0.55));
+      if (_slash(canvas, c, reach, p.swingAngle, p.swingTimer / 0.15, w.isTwoHanded)) {
+        // 잼민이 베기 궤적 그림을 썼어요.
+      } else {
+        canvas.drawArc(Rect.fromCircle(center: c, radius: reach), p.swingAngle - sweep / 2, sweep, true,
+            Paint()..color = WickColors.swing.withValues(alpha: (p.swingTimer / 0.15) * 0.55));
+      }
     }
     final blink = run.souls.isInvulnerable && !p.isSidestepping && !p.isPickingUp && (t * 16).floor().isEven;
     if (!blink && _playerSprite(canvas, run, t)) return;
@@ -692,6 +753,30 @@ class WorldPainter {
       canvas.drawRect(
           Rect.fromCenter(center: lanternPos, width: 3, height: 4), Paint()..color = WickColors.lanternGlow);
     }
+  }
+
+  /// 베기 궤적(한손검 3장, 양손검 3장). 그림은 볼록한 쪽이 왼쪽이라, 휘두르는 쪽으로 돌려 그려요.
+  /// [left]는 남은 시간 비율(1 → 0).
+  static bool _slash(Canvas canvas, Offset c, double reach, double angle, double left, bool two) {
+    final n = ((1 - left) * 3).floor().clamp(0, 2);
+    final img = WickSprites.current?['fx_${two ? 'slash2' : 'slash1'}_$n'];
+    if (img == null) return false;
+    final w = img.width.toDouble(), h = img.height.toDouble();
+    // 볼록한 끝이 닿는 거리(reach)에 오게, 높이는 지름만큼(넓게 휘두르는 양손검은 조금 더) 맞춰요.
+    final dh = reach * (two ? 2.1 : 1.8);
+    final dw = dh * w / h;
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(angle - math.pi);
+    canvas.drawImageRect(
+        img,
+        Rect.fromLTWH(0, 0, w, h),
+        Rect.fromLTWH(-reach, -dh / 2, dw, dh),
+        Paint()
+          ..filterQuality = FilterQuality.none
+          ..color = const Color(0xE6FFFFFF));
+    canvas.restore();
+    return true;
   }
 
   static void _darkness(Canvas canvas, FloorRun run, Vec cam, double t) {

@@ -161,7 +161,10 @@ class LeftHudPanel extends StatelessWidget {
             child: CustomPaint(painter: _FearPainter(run.lantern.fearStacks)),
           ),
           SizedBox(height: l.gap),
-          _WeaponSlot(name: run.player.weapon.koreanName, height: math.min(slot * 1.1, 44)),
+          _WeaponSlot(
+              name: run.player.weapon.koreanName,
+              twoHanded: run.player.weapon.isTwoHanded,
+              height: math.min(slot * 1.1, 44)),
           SizedBox(height: l.gap),
           Expanded(child: _StatsBox(run: run, font: (width * 0.11).clamp(7.0, 11.0))),
         ]),
@@ -290,8 +293,9 @@ class _FearPainter extends CustomPainter {
 
 class _WeaponSlot extends StatelessWidget {
   final String name;
+  final bool twoHanded;
   final double height;
-  const _WeaponSlot({required this.name, required this.height});
+  const _WeaponSlot({required this.name, required this.twoHanded, required this.height});
 
   @override
   Widget build(BuildContext context) {
@@ -303,7 +307,12 @@ class _WeaponSlot extends StatelessWidget {
       child: FittedBox(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text(name, style: const TextStyle(color: WickColors.text, fontSize: 12)),
+          // 잼민이 무기 아이콘(12/20) + 이름
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            SpriteBox(twoHanded ? 'weapon_two' : 'weapon_one', size: 20),
+            const SizedBox(width: 3),
+            Text(name, style: const TextStyle(color: WickColors.text, fontSize: 12)),
+          ]),
         ),
       ),
     );
@@ -368,7 +377,7 @@ class RightHudPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = layout;
     final width = l.panel - l.gap * 2;
-    final cell = math.min(width / FloorMap.gridSize, (l.rightInfoBottom * 0.3) / FloorMap.gridSize);
+    final cell = math.min((width - 20) / FloorMap.gridSize, (l.rightInfoBottom * 0.3) / FloorMap.gridSize);
     final font = (width * 0.11).clamp(7.0, 11.0);
     return Padding(
       padding: EdgeInsets.fromLTRB(l.gap, l.gap + l.pauseSize + l.gap * 0.5, l.gap, 0),
@@ -377,13 +386,14 @@ class RightHudPanel extends StatelessWidget {
         builder: (_, __, ___) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
             decoration: hudBox,
-            padding: const EdgeInsets.all(6),
+            // 틀 두께(약 8px)보다 넉넉히 띄워서 방이 틀에 겹치지 않게 해요.
+            padding: const EdgeInsets.all(10),
             alignment: Alignment.center,
             child: MiniMap(run: run, cell: cell),
           ),
           SizedBox(height: l.gap),
           SizedBox(
-            height: math.max(0, l.rightInfoBottom - (l.gap * 2.5 + l.pauseSize + cell * FloorMap.gridSize + 12)),
+            height: math.max(0, l.rightInfoBottom - (l.gap * 2.5 + l.pauseSize + cell * FloorMap.gridSize + 20)),
             child: Container(
               key: const Key('hud_relics'),
               padding: const EdgeInsets.all(7),

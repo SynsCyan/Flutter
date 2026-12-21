@@ -1,11 +1,12 @@
 // presentation 계층: 메인 화면(로비)
 //
-// 인트로에서 START를 누르면 오는 화면이에요. 잼민이 로비 HTML을 Flutter로 옮겼어요.
-// - 캐릭터·까마귀·철문을 한 번 누르면 살짝 튀어나오며 이름표가 떠요.
-// - 고른 것을 한 번 더 누르면 동작해요.
-//     까마귀 → 까마귀 상인(강화) 화면, 철문 → 문이 열리고 1층 게임(무기방)으로 들어가요.
-//     골든 리트리버·다른 캐릭터 → 짧은 안내(데모는 골든 리트리버만)
-// - 왼쪽 위 집 그림 → 인트로, 오른쪽 위 톱니바퀴 → 설정
+// 인트로에서 시작을 누르면 오는 화면이에요. 12/20 밤 잼민이 최종 로비 HTML을 Flutter로 옮겼어요.
+// - 캐릭터를 누르면 왼쪽 위에 정보 카드(이름·역할·설명)가 떠요. 다시 누르거나 카드 버튼을 누르면 출전 확정.
+//   데모는 루멘(골든 리트리버)만 쓸 수 있어서, 다른 캐릭터는 "다음 업데이트에서 만나요" 안내가 떠요.
+// - 까마귀 상인(오닉스)을 누르면 카드에 "상점 열기" 버튼 → 까마귀 상인 화면
+// - 철문: 한 번 누르면 살짝 열리고, 한 번 더(또는 카드 버튼) 누르면 활짝 열리며 1층으로 들어가요.
+// - 모닥불을 누르면 불티가 날려요.
+// - 왼쪽 위 집 → 인트로, 오른쪽 위: 영혼 구슬 수 · 소리 켜기/끄기 · 설정
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,6 +30,9 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   LobbyImages? _art = LobbyArt.current;
   String? _toast;
   double _toastLeft = 0;
+
+  /// 소리 켜기/끄기(소리는 아직 없어요. 버튼 모양만 바뀌어요)
+  bool _muted = false;
 
   @override
   void initState() {
@@ -61,122 +65,327 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
 
   Future<void> _enterCrypt() async {
     await Navigator.of(context).pushNamed(AppRoutes.game);
-    // 게임에서 돌아오면(뒤로 가기) 문을 다시 닫아 둬요.
     if (!mounted) return;
-    setState(() {
-      _scene
-        ..gate = GateState.closed
-        ..gateOpen = 0
-        ..dither = 0;
-    });
+    setState(_scene.reset); // 게임에서 돌아오면 문을 다시 닫아 둬요.
   }
 
   void _showToast(String text) {
     _toast = text;
-    _toastLeft = 2.6;
+    _toastLeft = 2.4;
+  }
+
+  void _openShop() {
+    _scene.clear();
+    Navigator.of(context).pushNamed(AppRoutes.ravenMerchant);
+  }
+
+  void _confirmHero(String id) {
+    final sp = lobbySprite(id);
+    if (!sp.playable) {
+      _showToast('${sp.label}(${sp.role})은 다음 업데이트에서 만나요. 데모는 루멘으로 해요.');
+      return;
+    }
+    _scene.confirm(id);
+    _showToast('루멘이 등불을 들었어요. 가운데 철문을 눌러 지하묘지로 가요.');
+  }
+
+  /// 카드 아래 큰 버튼
+  void _action() {
+    final id = _scene.selectedId;
+    if (id == null) return;
+    if (id == 'gate') {
+      _scene.start();
+    } else if (id == 'raven') {
+      _openShop();
+    } else {
+      _confirmHero(id);
+    }
   }
 
   void _onTap(Offset local, Size size) {
-    if (_scene.gate != GateState.closed) return; // 문이 열리는 중이면 기다려요.
-    final art = LobbyLayout(size).toArt(local);
-    if (lobbyHomeButton.inflate(6).contains(art)) {
+    if (_scene.busy) return; // 문이 열리는 중이면 기다려요.
+    final p = LobbyLayout(size).toArt(local);
+    if (lobbyHomeButton.inflate(6).contains(p)) {
       Navigator.of(context).pushReplacementNamed(AppRoutes.intro);
       return;
     }
-    if (lobbySettingButton.inflate(6).contains(art)) {
+    if (lobbySettingButton.inflate(4).contains(p)) {
       Navigator.of(context).pushNamed(AppRoutes.setting);
       return;
     }
-    final hit = _scene.hitTest(art);
-    if (hit == null) {
-      _scene.clear();
+    if (lobbySoundButton.inflate(3).contains(p)) {
+      _muted = !_muted;
       return;
     }
-    if (_scene.selectedId != hit.id) {
-      _scene.select(hit.id);
-      return;
-    }
-    // 고른 것을 한 번 더 눌렀어요.
-    switch (hit.kind) {
-      case LobbyAction.comingSoon:
-      case LobbyAction.retriever:
-        _scene.bump(hit.id);
-        _showToast(hit.toast);
-      case LobbyAction.ravenShop:
+    final art = _art;
+    final hit = _scene.hitTest(p, alphaAt: art?.solidAt);
+    switch (hit) {
+      case null:
         _scene.clear();
-        Navigator.of(context).pushNamed(AppRoutes.ravenMerchant);
-      case LobbyAction.enterCrypt:
-        _showToast(hit.toast);
-        _scene.openGate();
+      case 'fire':
+        _scene.flare();
+      case 'gate':
+        _scene.tapGate();
+      case 'raven':
+        if (_scene.selectedId == 'raven') {
+          _scene.clear();
+        } else {
+          _scene.select('raven');
+        }
+      default:
+        if (_scene.selectedId == hit) {
+          _confirmHero(hit);
+        } else {
+          _scene.select(hit);
+        }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF05050D),
+      backgroundColor: const Color(0xFF05040A),
       body: LayoutBuilder(builder: (context, box) {
         final size = box.biggest;
-        final layout = LobbyLayout(size);
-        final sel = _scene.selected;
-        return GestureDetector(
-          key: const Key('lobby_touch_area'),
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (d) => _onTap(d.localPosition, size),
-          child: Stack(children: [
-            Positioned.fill(child: CustomPaint(painter: LobbyPainter(_scene, _art))),
-            if (sel != null)
-              _LobbyLabel(
-                key: Key('lobby_label_${sel.id}'),
-                hotspot: sel,
-                at: layout.toScreen(Offset(sel.labelPos.dx * lobbyW, sel.labelPos.dy * lobbyH)),
-                scale: layout.scale,
+        final l = LobbyLayout(size);
+        // 휴대폰에서는 그림이 작아져서 글자·버튼을 조금 크게 써요.
+        final ui = (l.scale * 1.35).clamp(0.6, 1.2).toDouble();
+        Rect onScreen(Rect r) => Rect.fromPoints(l.toScreen(r.topLeft), l.toScreen(r.bottomRight));
+        final sel = _scene.selectedId;
+        return Stack(children: [
+          Positioned.fill(
+            child: GestureDetector(
+              key: const Key('lobby_touch_area'),
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (d) => _onTap(d.localPosition, size),
+              child: CustomPaint(painter: LobbyPainter(_scene, _art)),
+            ),
+          ),
+          if (!_scene.busy) ...[
+            _img('ui_home', onScreen(lobbyHomeButton)),
+            if (_scene.confirmedId != null)
+              _ConfirmedPill(
+                text: '선택된 영웅: ${lobbySprite(_scene.confirmedId!).label} (${lobbySprite(_scene.confirmedId!).role})',
+                at: l.toScreen(lobbyHomeButton.topRight + const Offset(8, 4)),
+                ui: ui,
               ),
-            if (_toast != null)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: size.height * 0.05,
-                child: Center(child: _LobbyToast(key: const Key('lobby_toast'), text: _toast!, scale: layout.scale)),
+            _SoulBadge(rect: onScreen(lobbySoulBadge), count: 0, scale: l.scale),
+            _img(_muted ? 'ui_muted' : 'ui_sound', onScreen(lobbySoundButton)),
+            _img('ui_settings', onScreen(lobbySettingButton)),
+          ],
+          if (sel != null && !_scene.busy)
+            Positioned(
+              left: l.offset.dx + 14 * l.scale,
+              top: l.offset.dy + 64 * l.scale,
+              child: _InfoCard(
+                key: const Key('lobby_card'),
+                id: sel,
+                gateHalf: _scene.gate == GateState.half,
+                confirmed: _scene.confirmedId == sel,
+                ui: ui,
+                onClose: () => setState(_scene.clear),
+                onAction: () => setState(_action),
               ),
-          ]),
-        );
+            ),
+          if (_toast != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: l.offset.dy + 16 * l.scale,
+              child: Center(child: _LobbyToast(key: const Key('lobby_toast'), text: _toast!, ui: ui)),
+            ),
+        ]);
       }),
+    );
+  }
+
+  /// 누르는 건 아래 그림 판(GestureDetector)이 받아요. 버튼 그림은 보여 주기만 해요.
+  Widget _img(String name, Rect r) => Positioned.fromRect(
+        rect: r,
+        child: IgnorePointer(
+          child: Image.asset('assets/ui/lobby/$name.png',
+              fit: BoxFit.fill, filterQuality: FilterQuality.none, gaplessPlayback: true),
+        ),
+      );
+}
+
+const _gold = Color(0xFFFFC75A), _goldSoft = Color(0xFFFFF6D2);
+const _cyan = Color(0xFF5CE1E6), _cyanSoft = Color(0xFFE2FEFF);
+const _text = Color(0xFFEDE8F7), _muted = Color(0xFFA49DBE), _outline = Color(0xFF0B0A18);
+
+TextStyle _ts(double size, Color color, {bool bold = false, double? height}) => TextStyle(
+      fontFamily: 'Roboto',
+      fontSize: size,
+      color: color,
+      fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+      height: height,
+      shadows: bold ? const [Shadow(color: _outline, offset: Offset(0, 2))] : null,
+    );
+
+/// 왼쪽 위 정보 카드(잼민이 돌 카드 틀). 캐릭터·까마귀·철문 설명과 큰 버튼.
+class _InfoCard extends StatelessWidget {
+  const _InfoCard({
+    super.key,
+    required this.id,
+    required this.gateHalf,
+    required this.confirmed,
+    required this.ui,
+    required this.onClose,
+    required this.onAction,
+  });
+
+  final String id;
+  final bool gateHalf, confirmed;
+  final double ui;
+  final VoidCallback onClose, onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final gate = id == 'gate';
+    final sp = gate ? null : lobbySprite(id);
+    final cyan = sp?.cyan ?? false;
+    final name = gate ? LobbyGate.label : sp!.label;
+    final role = gate ? LobbyGate.role : sp!.role;
+    final en = gate ? '${LobbyGate.en} · 현재: ${gateHalf ? '살짝 열림' : '닫힘'}' : sp!.en;
+    final desc = gate ? LobbyGate.desc : sp!.desc;
+    String? hint;
+    String? action;
+    if (gate) {
+      if (gateHalf) action = '문 활짝 열고 게임 시작 ▶';
+    } else if (sp!.isHero) {
+      hint = confirmed ? '확정됨 · 출전 준비 완료' : (sp.playable ? '선택 중 · 다시 누르면 확정' : '다음 업데이트에서 만나요');
+      if (!confirmed) action = '이 영웅으로 확정 ▶';
+    } else {
+      action = '상점 열기 ▶';
+    }
+    final accent = cyan ? _cyan : _gold;
+    return Container(
+      width: 372 * ui,
+      constraints: BoxConstraints(minHeight: 212 * ui),
+      padding: EdgeInsets.fromLTRB(28 * ui, 24 * ui, 28 * ui, 20 * ui),
+      decoration: BoxDecoration(
+        image: DecorationImage(
+          image: AssetImage('assets/ui/lobby/${cyan ? 'ui_card_cyan' : 'ui_card_gold'}.png'),
+          fit: BoxFit.fill,
+          filterQuality: FilterQuality.none,
+        ),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text(name, style: _ts(16 * ui, cyan ? _cyanSoft : _goldSoft, bold: true)),
+          SizedBox(width: 8 * ui),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 7 * ui, vertical: 2 * ui),
+            decoration: BoxDecoration(
+              color: cyan ? const Color(0xFF14363D) : const Color(0xFF3D2E18),
+              border: Border.all(color: _outline, width: 2 * ui),
+            ),
+            child: Text(role, style: _ts(11 * ui, cyan ? _cyanSoft : _gold, bold: true)),
+          ),
+          const Spacer(),
+          GestureDetector(
+            key: const Key('lobby_card_close'),
+            onTap: onClose,
+            child: Image.asset('assets/ui/lobby/ui_close.png',
+                width: 28 * ui, height: 28 * ui, filterQuality: FilterQuality.none),
+          ),
+        ]),
+        SizedBox(height: 4 * ui),
+        Text(en, style: _ts(11 * ui, _muted)),
+        SizedBox(height: 6 * ui),
+        Text(desc, style: _ts(13 * ui, _text, height: 1.52)),
+        if (hint != null) ...[
+          SizedBox(height: 7 * ui),
+          Text(hint, style: _ts(12 * ui, accent, bold: true)),
+        ],
+        if (action != null)
+          Center(
+            child: Padding(
+              padding: EdgeInsets.only(top: 8 * ui),
+              child: GestureDetector(
+                key: const Key('lobby_action'),
+                onTap: onAction,
+                child: Container(
+                  width: 214 * ui,
+                  height: 77 * ui,
+                  alignment: Alignment.center,
+                  padding: EdgeInsets.symmetric(horizontal: 22 * ui),
+                  decoration: BoxDecoration(
+                    image: DecorationImage(
+                      image: AssetImage('assets/ui/lobby/${cyan ? 'ui_btn_cyan' : 'ui_btn_gold'}.png'),
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.none,
+                    ),
+                  ),
+                  child: FittedBox(child: Text(action, style: _ts(13 * ui, cyan ? _cyanSoft : _goldSoft, bold: true))),
+                ),
+              ),
+            ),
+          ),
+      ]),
     );
   }
 }
 
-/// 고른 것 위에 뜨는 도트풍 이름표(이름 + 할 일)
-class _LobbyLabel extends StatelessWidget {
-  const _LobbyLabel({super.key, required this.hotspot, required this.at, required this.scale});
-  final LobbyHotspot hotspot;
-  final Offset at;
+/// 오른쪽 위 영혼 구슬 수(까마귀 상인 강화에 써요. 모으는 방법은 다음 버전)
+class _SoulBadge extends StatelessWidget {
+  const _SoulBadge({required this.rect, required this.count, required this.scale});
+  final Rect rect;
+  final int count;
   final double scale;
 
   @override
   Widget build(BuildContext context) {
-    final border = hotspot.cyan ? const Color(0xFF5EE6E0) : const Color(0xFFE8B04A);
-    final fs = (22 * scale).clamp(9.0, 22.0);
+    return Positioned.fromRect(
+      rect: rect,
+      child: IgnorePointer(
+        child: Container(
+          key: const Key('lobby_souls'),
+          padding: EdgeInsets.fromLTRB(11 * scale, 0, 14 * scale, 0),
+          decoration: const BoxDecoration(
+            image: DecorationImage(
+                image: AssetImage('assets/ui/lobby/ui_soul_badge.png'),
+                fit: BoxFit.fill,
+                filterQuality: FilterQuality.none),
+          ),
+          child: Row(children: [
+            Image.asset('assets/ui/lobby/ui_soul.png',
+                width: 22 * scale, height: 22 * scale, filterQuality: FilterQuality.none),
+            const Spacer(),
+            Text('$count', style: _ts(15 * scale, _cyanSoft, bold: true)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// 집 단추 옆 "선택된 영웅" 띠
+class _ConfirmedPill extends StatelessWidget {
+  const _ConfirmedPill({required this.text, required this.at, required this.ui});
+  final String text;
+  final Offset at;
+  final double ui;
+
+  @override
+  Widget build(BuildContext context) {
     return Positioned(
       left: at.dx,
       top: at.dy,
-      child: FractionalTranslation(
-        translation: const Offset(-0.5, -1),
-        child: IgnorePointer(
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: fs * 0.8, vertical: fs * 0.45),
-            decoration: BoxDecoration(
-              color: const Color(0xF5191529),
-              border: Border.all(color: border, width: (4 * scale).clamp(2.0, 4.0)),
-            ),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(hotspot.title,
-                  style: TextStyle(fontFamily: 'Roboto', color: const Color(0xFFF2E6CC), fontSize: fs, height: 1.2)),
-              SizedBox(height: fs * 0.25),
-              Text(hotspot.action,
-                  style: TextStyle(fontFamily: 'Roboto', color: border, fontSize: fs * 0.82, height: 1.2)),
-            ]),
+      child: IgnorePointer(
+        child: Container(
+          height: 34 * ui,
+          padding: EdgeInsets.fromLTRB(8 * ui, 4 * ui, 12 * ui, 4 * ui),
+          decoration: const BoxDecoration(
+            image: DecorationImage(
+                image: AssetImage('assets/ui/lobby/ui_pill.png'), fit: BoxFit.fill, filterQuality: FilterQuality.none),
           ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Image.asset('assets/ui/lobby/ui_check.png',
+                width: 18 * ui, height: 18 * ui, filterQuality: FilterQuality.none),
+            SizedBox(width: 6 * ui),
+            Text(text, style: _ts(11 * ui, _goldSoft, bold: true)),
+          ]),
         ),
       ),
     );
@@ -185,21 +394,20 @@ class _LobbyLabel extends StatelessWidget {
 
 /// 화면 아래에 잠깐 떴다 사라지는 안내
 class _LobbyToast extends StatelessWidget {
-  const _LobbyToast({super.key, required this.text, required this.scale});
+  const _LobbyToast({super.key, required this.text, required this.ui});
   final String text;
-  final double scale;
+  final double ui;
 
   @override
   Widget build(BuildContext context) {
-    final fs = (22 * scale).clamp(9.0, 20.0);
     return IgnorePointer(
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: fs, vertical: fs * 0.5),
+        padding: EdgeInsets.symmetric(horizontal: 14 * ui, vertical: 7 * ui),
         decoration: BoxDecoration(
-          color: const Color(0xF5191529),
-          border: Border.all(color: const Color(0xFF8C7BB0), width: 2),
+          color: const Color(0xF518162A),
+          border: Border.all(color: _gold, width: 2),
         ),
-        child: Text(text, style: TextStyle(fontFamily: 'Roboto', color: const Color(0xFFF2E6CC), fontSize: fs)),
+        child: Text(text, style: _ts(12 * ui, _goldSoft, bold: true)),
       ),
     );
   }

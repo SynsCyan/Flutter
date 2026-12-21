@@ -1,232 +1,158 @@
-// presentation 계층: 메인 화면(로비)에서 누를 수 있는 곳 목록
+// presentation 계층: 메인 화면(로비)에서 누를 수 있는 것들
 //
-// 잼민이 로비 HTML(wick_lobby_로비애니메이션)의 HOTSPOTS를 그대로 옮겼어요. 좌표는 그림(1280x720)을 1로 본 비율이에요.
-// 한 번 누르면 고르고(살짝 튀어나와요), 고른 것을 한 번 더 누르면 동작해요.
-// 12/20 시안님 결정: 이름표의 '로그'는 '도적', '키퍼'는 '수호자'로 불러요.
-// 12/20 잼민이 새 로비: 떼어 낸 그림 6장의 자리(layer)를 더했어요. 누르는 자리(poly)는 그대로예요.
-// 데모는 골든 리트리버로만 해서, 다른 캐릭터는 '곧 만나요'를 보여 줘요(12/20).
+// 12/20 밤 잼민이 최종 로비(wick_lobby_최종_레이어.html)의 자리·이름·설명을 그대로 옮겼어요.
+// 좌표는 모두 1280x720 그림 기준이에요.
+import 'dart:math' as math;
 import 'dart:ui';
-
-enum LobbyAction { comingSoon, retriever, ravenShop, enterCrypt }
-
-class LobbyHotspot {
-  const LobbyHotspot(
-      {required this.id,
-      required this.title,
-      required this.action,
-      required this.toast,
-      required this.cyan,
-      required this.kind,
-      required this.anchor,
-      required this.labelPos,
-      required this.poly,
-      required this.layer,
-      required this.scaleTarget,
-      required this.yTarget});
-  final String id, title, action, toast;
-  final bool cyan;
-  final LobbyAction kind;
-  final Offset anchor, labelPos; // 비율(0~1)
-  final List<Offset> poly; // 비율(0~1), 누르는 자리
-  /// 떼어 낸 그림(`assets/ui/lobby_layer_<id>.png`)을 놓을 왼쪽 위 자리(그림 좌표)
-  final Offset layer;
-  final double scaleTarget, yTarget;
-
-  /// 그림 좌표(1280x720)로 바꾼 모양
-  List<Offset> get pxPoly => [for (final p in poly) Offset(p.dx * lobbyW, p.dy * lobbyH)];
-
-  Offset get pxAnchor => Offset(anchor.dx * lobbyW, anchor.dy * lobbyH);
-
-  bool contains(Offset px) {
-    final pts = pxPoly;
-    var inside = false;
-    for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-      final a = pts[i], b = pts[j];
-      if ((a.dy > px.dy) != (b.dy > px.dy) && px.dx < (b.dx - a.dx) * (px.dy - a.dy) / (b.dy - a.dy + 1e-6) + a.dx) {
-        inside = !inside;
-      }
-    }
-    return inside;
-  }
-}
 
 const double lobbyW = 1280;
 const double lobbyH = 720;
 
-const List<LobbyHotspot> lobbyHotspots = [
-  LobbyHotspot(
-    id: 'fox',
-    title: '붉은 여우 · 화염 마법사',
-    action: '곧 만나요',
-    toast: '붉은 여우는 다음 업데이트에서 만나요. 데모는 골든 리트리버로 해요.',
-    cyan: false,
-    kind: LobbyAction.comingSoon,
-    anchor: Offset(0.244, 0.858),
-    labelPos: Offset(0.242, 0.562),
-    poly: [
-      Offset(0.222, 0.585),
-      Offset(0.240, 0.618),
-      Offset(0.270, 0.610),
-      Offset(0.292, 0.582),
-      Offset(0.298, 0.640),
-      Offset(0.304, 0.708),
-      Offset(0.298, 0.775),
-      Offset(0.304, 0.822),
-      Offset(0.282, 0.858),
-      Offset(0.258, 0.878),
-      Offset(0.236, 0.865),
-      Offset(0.214, 0.838),
-      Offset(0.184, 0.818),
-      Offset(0.168, 0.742),
-      Offset(0.194, 0.722),
-      Offset(0.205, 0.660),
-      Offset(0.218, 0.615)
-    ],
-    layer: Offset(212, 416),
-    scaleTarget: 1.13,
-    yTarget: -10.0,
-  ),
-  LobbyHotspot(
+/// 로비에 서 있는 캐릭터 4명과 까마귀 상인
+class LobbySprite {
+  const LobbySprite({
+    required this.id,
+    required this.label,
+    required this.role,
+    required this.en,
+    required this.desc,
+    required this.x,
+    required this.y,
+    required this.w,
+    required this.h,
+    required this.cx,
+    required this.botY,
+    this.cyan = false,
+  });
+
+  final String id, label, role, en, desc;
+
+  /// 그림 왼쪽 위 자리와 크기
+  final double x, y, w, h;
+
+  /// 커질 때 기준이 되는 발밑 가운데
+  final double cx, botY;
+
+  /// 까마귀 상인만 청록색
+  final bool cyan;
+
+  bool get isHero => id != 'raven';
+
+  /// 골든 리트리버만 데모에서 쓸 수 있어요.
+  bool get playable => id == 'retriever';
+
+  Rect get rect => Rect.fromLTWH(x, y, w, h);
+}
+
+/// 그리는 순서(뒤 → 앞). 누를 때는 거꾸로(앞에 있는 것부터) 봐요.
+const List<LobbySprite> lobbySprites = [
+  LobbySprite(
     id: 'retriever',
-    title: '골든 리트리버 · 등불 수호자',
-    action: '[ 데모 캐릭터 ]',
-    toast: '골든 리트리버가 등불을 들었어요. 가운데 문을 눌러 지하묘지로 가요.',
-    cyan: false,
-    kind: LobbyAction.retriever,
-    anchor: Offset(0.384, 0.785),
-    labelPos: Offset(0.384, 0.515),
-    poly: [
-      Offset(0.365, 0.538),
-      Offset(0.408, 0.538),
-      Offset(0.432, 0.578),
-      Offset(0.434, 0.648),
-      Offset(0.428, 0.708),
-      Offset(0.422, 0.778),
-      Offset(0.398, 0.798),
-      Offset(0.368, 0.795),
-      Offset(0.342, 0.775),
-      Offset(0.320, 0.752),
-      Offset(0.322, 0.695),
-      Offset(0.340, 0.630),
-      Offset(0.342, 0.580)
-    ],
-    layer: Offset(408, 383),
-    scaleTarget: 1.13,
-    yTarget: -10.0,
+    label: '루멘',
+    role: '등불 수호자',
+    en: 'Lumen · Lantern Guardian (골든 리트리버)',
+    desc: '흔들리지 않는 신념과 따뜻한 결의로 동료들의 곁을 지키는 든든한 수호자입니다.',
+    x: 391,
+    y: 368,
+    w: 182,
+    h: 218,
+    cx: 482,
+    botY: 586,
   ),
-  LobbyHotspot(
+  LobbySprite(
     id: 'cat',
-    title: '샴 고양이 · 그림자 도적',
-    action: '곧 만나요',
-    toast: '샴 고양이는 다음 업데이트에서 만나요. 데모는 골든 리트리버로 해요.',
-    cyan: false,
-    kind: LobbyAction.comingSoon,
-    anchor: Offset(0.616, 0.785),
-    labelPos: Offset(0.616, 0.515),
-    poly: [
-      Offset(0.578, 0.536),
-      Offset(0.598, 0.562),
-      Offset(0.625, 0.562),
-      Offset(0.644, 0.536),
-      Offset(0.654, 0.592),
-      Offset(0.658, 0.650),
-      Offset(0.668, 0.700),
-      Offset(0.658, 0.762),
-      Offset(0.634, 0.795),
-      Offset(0.598, 0.798),
-      Offset(0.575, 0.775),
-      Offset(0.568, 0.715),
-      Offset(0.570, 0.650),
-      Offset(0.572, 0.595)
-    ],
-    layer: Offset(721, 378),
-    scaleTarget: 1.13,
-    yTarget: -10.0,
+    label: '실크',
+    role: '그림자 도적',
+    en: 'Silk · Shadow Rogue (샴고양이)',
+    desc: '차가운 시선과 은신술로 어둠 속 적의 빈틈을 노리는 재빠른 추적자입니다.',
+    x: 701,
+    y: 375,
+    w: 186,
+    h: 213,
+    cx: 794,
+    botY: 588,
   ),
-  LobbyHotspot(
-    id: 'bear',
-    title: '반달곰 · 수호 기사',
-    action: '곧 만나요',
-    toast: '반달곰은 다음 업데이트에서 만나요. 데모는 골든 리트리버로 해요.',
-    cyan: false,
-    kind: LobbyAction.comingSoon,
-    anchor: Offset(0.742, 0.860),
-    labelPos: Offset(0.742, 0.588),
-    poly: [
-      Offset(0.715, 0.608),
-      Offset(0.760, 0.612),
-      Offset(0.788, 0.642),
-      Offset(0.796, 0.708),
-      Offset(0.802, 0.792),
-      Offset(0.804, 0.840),
-      Offset(0.768, 0.875),
-      Offset(0.728, 0.878),
-      Offset(0.674, 0.858),
-      Offset(0.670, 0.805),
-      Offset(0.692, 0.742),
-      Offset(0.692, 0.668),
-      Offset(0.702, 0.628)
-    ],
-    layer: Offset(861, 431),
-    scaleTarget: 1.13,
-    yTarget: -10.0,
-  ),
-  LobbyHotspot(
+  LobbySprite(
     id: 'raven',
-    title: '까마귀 상인 · 영혼 구슬 강화',
-    action: '[ 한 번 더 누르면 열려요 ]',
-    toast: '',
+    label: '오닉스',
+    role: '까마귀 상인',
+    en: 'Onyx · Raven Merchant',
+    desc: '신비한 영혼 구슬과 두루마리를 거래하는 야영지의 상인입니다. 모험 전 유물을 정비하세요.',
+    x: 934,
+    y: 282,
+    w: 269,
+    h: 234,
+    cx: 1068,
+    botY: 516,
     cyan: true,
-    kind: LobbyAction.ravenShop,
-    anchor: Offset(0.846, 0.668),
-    labelPos: Offset(0.842, 0.398),
-    poly: [
-      Offset(0.852, 0.418),
-      Offset(0.896, 0.422),
-      Offset(0.916, 0.468),
-      Offset(0.928, 0.545),
-      Offset(0.930, 0.620),
-      Offset(0.896, 0.658),
-      Offset(0.880, 0.690),
-      Offset(0.820, 0.686),
-      Offset(0.755, 0.650),
-      Offset(0.752, 0.585),
-      Offset(0.768, 0.515),
-      Offset(0.822, 0.505),
-      Offset(0.830, 0.465)
-    ],
-    layer: Offset(954, 295),
-    scaleTarget: 1.10,
-    yTarget: -8.0,
   ),
-  LobbyHotspot(
-    id: 'gate',
-    title: '지하묘지 입구',
-    action: '[ 한 번 더 누르면 입장 ]',
-    toast: '철문이 삐걱 열려요...',
-    cyan: false,
-    kind: LobbyAction.enterCrypt,
-    anchor: Offset(0.500, 0.545),
-    labelPos: Offset(0.500, 0.130),
-    poly: [
-      Offset(0.500, 0.138),
-      Offset(0.558, 0.155),
-      Offset(0.604, 0.215),
-      Offset(0.626, 0.295),
-      Offset(0.645, 0.305),
-      Offset(0.646, 0.465),
-      Offset(0.602, 0.548),
-      Offset(0.580, 0.562),
-      Offset(0.420, 0.562),
-      Offset(0.398, 0.548),
-      Offset(0.354, 0.465),
-      Offset(0.355, 0.305),
-      Offset(0.374, 0.295),
-      Offset(0.396, 0.215),
-      Offset(0.442, 0.155)
-    ],
-    layer: Offset(468, 88),
-    scaleTarget: 1.075,
-    yTarget: -7.0,
+  LobbySprite(
+    id: 'fox',
+    label: '엠버',
+    role: '화염 마법사',
+    en: 'Ember · Fire Mage (붉은 여우)',
+    desc: '등불과 고대 주문을 다루는 불꽃의 인도자입니다. 어둠 속에서도 마법 불씨로 길을 밝힙니다.',
+    x: 194,
+    y: 413,
+    w: 188,
+    h: 229,
+    cx: 288,
+    botY: 642,
+  ),
+  LobbySprite(
+    id: 'bear',
+    label: '베른',
+    role: '수호 기사',
+    en: 'Bern · Guardian Knight (흑곰)',
+    desc: '붉은 망토와 강철 어깨 갑옷을 두른 최전방의 기사입니다. 거대한 위협 앞에서도 물러서지 않습니다.',
+    x: 840,
+    y: 415,
+    w: 224,
+    h: 229,
+    cx: 952,
+    botY: 644,
   ),
 ];
+
+LobbySprite lobbySprite(String id) => lobbySprites.firstWhere((s) => s.id == id);
+
+/// 가운데 묘지 철문(아치 안쪽 자리)
+class LobbyGate {
+  static const double left = 533, right = 747, mid = 640, springY = 252, peakY = 146, botY = 416;
+  static const String label = '묘지 문', role = '던전 입구', en = 'Cemetery Gate';
+  static const String desc = '어둠이 깃든 묘지로 향하는 철문입니다. 한 번 더 누르면 문이 활짝 열리며 탐험을 시작합니다.';
+  static const double rx = (right - left) / 2, ry = springY - peakY;
+
+  /// 누르기 좋은 가운데 점
+  static const Offset center = Offset(mid, 330);
+
+  static bool contains(Offset p) {
+    if (p.dx < left || p.dx > right || p.dy < peakY || p.dy > botY) return false;
+    if (p.dy >= springY) return true;
+    final dx = (p.dx - mid) / rx, dy = (p.dy - springY) / ry;
+    return dx * dx + dy * dy <= 1.04;
+  }
+
+  static Path archPath() => Path()
+    ..moveTo(left, botY)
+    ..lineTo(left, springY)
+    ..arcTo(Rect.fromCenter(center: const Offset(mid, springY), width: rx * 2, height: ry * 2), math.pi, math.pi, false)
+    ..lineTo(right, botY)
+    ..close();
+}
+
+/// 모닥불(누르면 불티가 날려요)
+class LobbyFire {
+  static const Offset center = Offset(640, 562);
+  static const double rx = 74, ry = 88;
+  static bool contains(Offset p) {
+    final dx = (p.dx - center.dx) / rx, dy = (p.dy - center.dy) / ry;
+    return dx * dx + dy * dy <= 1;
+  }
+}
+
+// 화면 위 버튼(그림 좌표). HTML처럼 왼쪽 위 집, 오른쪽 위 [영혼 구슬 칸][소리][설정].
+const Rect lobbyHomeButton = Rect.fromLTWH(12, 12, 44, 44);
+const Rect lobbySettingButton = Rect.fromLTWH(1280 - 12 - 44, 12, 44, 44);
+const Rect lobbySoundButton = Rect.fromLTWH(1280 - 12 - 44 - 6 - 44, 12, 44, 44);
+const Rect lobbySoulBadge = Rect.fromLTWH(1280 - 12 - 44 - 6 - 44 - 6 - 96, 13, 96, 42);
