@@ -6,13 +6,16 @@
 // - 버튼이 나온 뒤: 오른쪽 위 EN/KO를 누르면 제목 글자(WICK ↔ 심지)가 바뀌고, 다른 곳을 누르면 시작해요.
 //   Enter·Space = 건너뛰기/시작, L = 한/영
 // - 시작하면 철문이 열리며 화면이 문으로 다가가고, 바둑판 무늬로 검게 덮인 뒤 메인 화면(로비)으로 가요.
-// 소리(잼민이 HTML의 효과음)는 아직 안 넣었어요.
+// 소리(12/21): 잼민이 HTML의 소리를 옮겨 밤바람이 깔리고, 1.65초 불붙는 소리, 2.6초 배경이 걷히는 소리,
+// EN/KO 누르면 딸깍, 시작하면 철문 소리가 나요.
 import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../application/audio/sound_player.dart';
+import '../../domain/audio/sound.dart';
 import '../../infrastructure/intro/intro_art.dart';
 import '../app_routes.dart';
 import 'intro_painter.dart';
@@ -42,11 +45,14 @@ class _IntroScreenState extends State<IntroScreen> with SingleTickerProviderStat
   IntroPhase _phase = IntroPhase.intro;
   bool _english = true; // HTML처럼 처음엔 WICK(영어)
   bool _left = false;
+  bool _ignited = false; // 불붙는 소리를 냈는지
+  bool _revealed = false; // 배경이 걷히는 소리를 냈는지
 
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
+    Sounds.current.loop(Bgm.wind);
     if (_image == null) {
       IntroArt.load().then((img) {
         if (mounted && img != null) setState(() => _image = img);
@@ -70,6 +76,14 @@ class _IntroScreenState extends State<IntroScreen> with SingleTickerProviderStat
       if (_phase == IntroPhase.intro && _elapsed >= IntroTitleTimes.uiDone) _phase = IntroPhase.ready;
       if (_phase == IntroPhase.opening) _gate += dt;
     });
+    if (!_ignited && _elapsed >= IntroTitleTimes.wickIgnite) {
+      _ignited = true;
+      Sounds.current.play(Sfx.ignite);
+    }
+    if (!_revealed && _elapsed >= IntroTitleTimes.revealStart) {
+      _revealed = true;
+      Sounds.current.play(Sfx.revealSwell);
+    }
     _redrawLayer();
     if (!_left && _phase == IntroPhase.opening && _gate >= IntroTimeline.end) {
       _left = true;
@@ -96,6 +110,9 @@ class _IntroScreenState extends State<IntroScreen> with SingleTickerProviderStat
   }
 
   void _skip() {
+    // 건너뛰면 지나간 연출 소리는 내지 않아요.
+    _ignited = true;
+    _revealed = true;
     _elapsed = IntroTitleTimes.uiDone;
     _phase = IntroPhase.ready;
   }
@@ -104,9 +121,11 @@ class _IntroScreenState extends State<IntroScreen> with SingleTickerProviderStat
     if (_phase != IntroPhase.ready) return;
     _phase = IntroPhase.opening;
     _gate = 0;
+    Sounds.current.play(Sfx.gate);
   }
 
   void _onTap(Offset local, Size size) {
+    Sounds.current.loop(Bgm.wind); // 웹은 화면을 한 번 눌러야 소리가 나요. 누를 때 다시 틀어 봐요.
     if (_phase == IntroPhase.intro) {
       setState(_skip);
       return;
@@ -116,6 +135,7 @@ class _IntroScreenState extends State<IntroScreen> with SingleTickerProviderStat
     final p = IntroLayout(size).toArt(local) / 4;
     const b = IntroTitleLayer.langButton;
     if (p.dx >= b.x && p.dx <= b.x + b.w && p.dy >= b.y && p.dy <= b.y + b.h) {
+      Sounds.current.play(Sfx.uiClick);
       setState(() => _english = !_english);
     } else {
       setState(_start);
@@ -130,6 +150,7 @@ class _IntroScreenState extends State<IntroScreen> with SingleTickerProviderStat
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.keyL) {
+      Sounds.current.play(Sfx.uiClick);
       setState(() => _english = !_english);
       return KeyEventResult.handled;
     }

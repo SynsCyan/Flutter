@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../application/game/floor_run.dart';
+import '../../application/audio/sound_player.dart';
 import '../../application/game/game_input.dart';
 import '../../domain/game/tuning.dart';
 import '../../infrastructure/game/wick_sprites.dart';
@@ -50,12 +51,25 @@ class WickGame extends FlameGame {
     super.update(dt);
     // 휴대폰이 잠깐 멈췄다가 돌아와도 한 번에 너무 많이 움직이지 않게 잘라요.
     run.update(math.min(dt, 1 / 30), input);
+    _playSounds();
     // 화면을 짓는 중(build)에 알리면 Flutter가 싫어해서, 그때는 다음 프레임에 알려요.
     if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
       SchedulerBinding.instance.addPostFrameCallback((_) => _notify());
     } else {
       _notify();
     }
+  }
+
+  /// 게임 규칙이 쌓아 둔 소리를 틀어요(12/21). 한 프레임에 같은 소리는 한 번만 내요.
+  void _playSounds() {
+    final player = Sounds.current;
+    if (run.sounds.isNotEmpty) {
+      for (final sfx in run.sounds.toSet()) {
+        player.play(sfx);
+      }
+      run.sounds.clear();
+    }
+    player.loop(run.phase == RunPhase.dead ? null : run.bgm);
   }
 
   bool _removed = false;
