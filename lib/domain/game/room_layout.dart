@@ -40,12 +40,18 @@ class RoomLayout {
   }
 
   /// 칸 한가운데의 픽셀 위치.
-  static Vec centerOf(int x, int y) =>
-      Vec((x + 0.5) * tileSize, (y + 0.5) * tileSize);
+  static Vec centerOf(int x, int y) => Vec((x + 0.5) * tileSize, (y + 0.5) * tileSize);
 
   Vec get center => Vec(pixelWidth / 2, pixelHeight / 2);
 
   /// 문으로 들어왔을 때 서는 자리(문 바로 안쪽 칸).
+  /// 보스방에서 다음 층으로 내려가는 계단 문 자리(위쪽 벽, 12/21 시안님 결정).
+  /// 규칙(12/21 시안님): 위쪽 문 자리(가운데)를 기준으로 오른쪽에 2칸쯤 띄워서 둬요.
+  /// 위쪽 문이 실제로 있든 없든 늘 같은 자리예요. 문 그림 폭이 약 1.6칸이라
+  /// 가운데끼리 4칸 떨어지면 두 문 사이가 약 2.4칸 비어요.
+  static const int stairsDoorOffset = 4;
+  ({int x, int y}) get stairsDoorTile => (x: width ~/ 2 + stairsDoorOffset, y: 0);
+
   Vec entryPoint(Dir fromDoor) {
     final t = doorTiles[fromDoor]!;
     return centerOf(t.x - fromDoor.dx, t.y - fromDoor.dy);
@@ -209,10 +215,12 @@ class RoomLayout {
       template = trapTemplate;
     }
 
-    final tiles = List.generate(h, (y) => List.generate(w, (x) {
-          final edge = x == 0 || y == 0 || x == w - 1 || y == h - 1;
-          return edge ? Tile.wall : Tile.floor;
-        }));
+    final tiles = List.generate(
+        h,
+        (y) => List.generate(w, (x) {
+              final edge = x == 0 || y == 0 || x == w - 1 || y == h - 1;
+              return edge ? Tile.wall : Tile.floor;
+            }));
     final spawns = <EnemySpawn>[];
 
     if (template != null) {

@@ -290,6 +290,11 @@ class WorldPainter {
     _fill(canvas, 'frame_top_rim', Rect.fromLTRB(-side, -16, w + side, -16 + rim), Offset(w / 2, -16));
     _fill(
         canvas, 'frame_bottom_rim', Rect.fromLTRB(-side, h + 16 - rim, w + side, h + 16), Offset(w / 2, h + 16 - rim));
+    // 4) 네 바깥 모서리: 위·아래 줄과 옆 큰 돌이 만나는 곳이 깨져 보여서(12/21 시안님 사진)
+    //    13x13 정사각형 돌로 덮어요.
+    for (final c in [Offset(-12, -17), Offset(w - 1, -17), Offset(-12, h + 4), Offset(w - 1, h + 4)]) {
+      _at(canvas, 'frame_corner', c.dx, c.dy);
+    }
 
     // 위·아래 벽 장식: 문 근처를 빼고 두 칸 간격 자리에 골라 걸어요.
     final dark = run.room.type.isDark;
@@ -308,6 +313,8 @@ class WorldPainter {
     }
     for (var cx = 2.5 * t; cx < w - 2.5 * t; cx += 2 * t) {
       if (doorX != null && (cx - doorX).abs() < 3 * t) continue;
+      // 보스방 계단 문 자리 근처도 비워요(문은 특성을 고른 뒤에 생겨요).
+      if (run.room.type == RoomType.boss && (cx - (l.stairsDoorTile.x + 0.5) * t).abs() < 2 * t) continue;
       switch (_hash(cx.toInt(), l.width) % 7) {
         case 0 when !dark:
           deco('wall_torch', cx, -6);
@@ -352,11 +359,13 @@ class WorldPainter {
         case Dir.down:
           deco('door_down_$st', cx, h - t);
         case Dir.left:
-          _at(canvas, 'door_left_$st', t - 21, cy - 24);
+          // 옆문 폭 16(12/21): 안쪽 벽 끝에 맞춰 바깥쪽으로 그려요.
+          _at(canvas, 'door_left_$st', t - (WickSprites.current?['door_left_$st']?.width ?? 16), cy - 24);
         case Dir.right:
           _at(canvas, 'door_right_$st', w - t, cy - 24);
       }
     }
+    _stairsDoor(canvas, run, run.elapsed);
   }
 
   static void _tiles(Canvas canvas, FloorRun run) {
@@ -581,13 +590,48 @@ class WorldPainter {
       canvas.drawOval(Rect.fromCenter(center: _o(a - const Vec(0, 7)), width: 7 * flick, height: 10 * flick),
           Paint()..color = used ? WickColors.ash : WickColors.flame);
     }
-    final s = _frontPass ? null : run.stairsPos; // 계단은 바닥이라 늘 뒤에 그려요.
-    if (s != null && _spr(canvas, 'stairs', _o(s))) return;
-    if (s != null) {
-      for (var i = 0; i < 4; i++) {
-        canvas.drawRect(Rect.fromCenter(center: _o(s + Vec(0, i * 3.0 - 4)), width: 14 - i * 2.5, height: 3),
-            Paint()..color = Color.lerp(WickColors.wallTop, WickColors.night, i / 3)!);
-      }
+    // 계단은 이제 위쪽 벽의 계단 문으로 그려요(_walls, 12/21).
+  }
+
+  /// 보스방 위쪽 벽의 계단 문(12/21 시안님 결정, 잼민이 08번 그림).
+  /// 특성을 고르기 전엔 닫힌 돌문, 고르면 0.9초 동안 갈라지며 빛이 새고, 그다음 계단이 보여요.
+  static void _stairsDoor(Canvas canvas, FloorRun run, double t) {
+    if (run.room.type != RoomType.boss) return;
+    final tile = run.layout.stairsDoorTile;
+    final cx = (tile.x + 0.5) * tileSize;
+    final opened = run.stairsOpenedAt;
+    final age = opened == null ? -1.0 : run.elapsed - opened;
+    final name = !run.stairsOpen
+        ? 'door_stairs_closed'
+        : age < FloorRun.stairsOpenSeconds
+            ? 'door_stairs_opening'
+            : 'door_stairs';
+    final img = WickSprites.current?[name];
+    const bottom = tileSize + 2.0; // 문 아래 끝은 바닥 줄에 맞춰요(위 문과 같은 높이).
+    final top = bottom - (img?.height ?? 30);
+    if (run.stairsOpen) {
+      final pulse = 0.75 + 0.25 * math.sin(t * 3.2);
+      // 문 앞 바닥에 번지는 빛
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset(cx, tileSize + 6), width: 40, height: 18),
+          Paint()
+            ..color = WickColors.flame.withValues(alpha: 0.22 * pulse)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+    }
+    if (img != null) {
+      _at(canvas, name, cx - img.width / 2, top);
+    } else {
+      canvas.drawRect(Rect.fromLTWH(cx - 10, top + 6, 20, 24),
+          Paint()..color = run.stairsOpen ? WickColors.night : WickColors.wallTop);
+    }
+    if (!run.stairsOpen || age < FloorRun.stairsOpenSeconds) return;
+    // 문 안쪽에서 올라오는 불티
+    for (var i = 0; i < 4; i++) {
+      final k = (t * 0.6 + i / 4) % 1;
+      final x = cx + math.sin(t * 2 + i * 1.7) * 4;
+      final y = top + 24 - k * 16;
+      canvas.drawRect(Rect.fromLTWH(x.roundToDouble(), y.roundToDouble(), 1, 1),
+          Paint()..color = WickColors.lanternGlow.withValues(alpha: 1 - k));
     }
   }
 

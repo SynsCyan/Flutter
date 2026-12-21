@@ -224,8 +224,14 @@ void main() {
     run.closeAltarMenu();
     expect(run.stairsPos, isNotNull);
 
-    run.player.pos = run.stairsPos!;
-    run.update(1 / 60, GameInput());
+    // 계단 문은 보스방 위쪽 벽에 생기고(12/21), 그 앞으로 걸어가면 다음 층으로 가요.
+    final door = run.layout.stairsDoorTile;
+    expect(door.y, 0);
+    expect(run.layout.doorTiles.values.contains(door), isFalse, reason: '들어온 문과 겹치지 않아요');
+    run.player.pos = run.stairsPos! + const Vec(0, 6);
+    for (var i = 0; i < 30 && run.phase != RunPhase.cleared; i++) {
+      run.update(1 / 60, GameInput()..move = const Vec(0, -1));
+    }
     expect(run.phase, RunPhase.cleared);
   });
 

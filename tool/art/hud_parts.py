@@ -71,7 +71,7 @@ panel.save(os.path.join(SPR, "hud_panel.png"))  # 화면 그리기에서 9칸으
 box = mock.crop((1326, 56, 1481, 212))
 inner = box.getpixel((30, 30))
 ImageDraw.Draw(box).rectangle((16, 16, box.width - 17, box.height - 17), fill=inner)
-box.save(os.path.join(HUD, "box.png"))
+box.save(os.path.join(SPR, "hud_box.png"))  # 12/21: 웹에서 늘림이 깨져서 직접 9칸으로 그려요
 
 # 기름 막대 틀: 주황 기름을 빈 홈 색으로 덮어요(게임이 기름 양만큼 다시 채워 그려요).
 oil = mock.crop((10, 320, 168, 385))

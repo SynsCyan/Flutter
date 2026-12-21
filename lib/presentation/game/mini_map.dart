@@ -2,7 +2,7 @@
 //
 // 지금 있는 방을 늘 가운데에 두고, 방을 옮기면 지도가 부드럽게 따라 움직여요(12/21 시안님 요청).
 // 틀 밖으로 나가는 방은 잘라서 안 보여요.
-// 가 본 방만 보여요. 등불 기름이 70 이상이면 지금 방의 옆방 종류까지 미리 보여요.
+// 가 본 방과, 정리한 방의 옆방 자리를 보여요. 등불 기름이 70 이상이면 지금 방의 옆방 종류까지 미리 보여요.
 // 방 안의 작은 네모 색: 빨강 보스방, 노랑 보물방, 청록 올빼미 상점방, 주황 함정 방, 보라 안개 방.
 import 'dart:math' as math;
 
@@ -65,6 +65,12 @@ class _MiniMapPainter extends CustomPainter {
     final shown = <Cell>{};
     for (final r in run.map.rooms.values) {
       if (r.visited) shown.add(r.cell);
+      // 정리한 방은 문으로 이어진 옆방 자리까지 보여 줘요(12/21 시안님 요청). 방 종류는 안 보여요.
+      if (r.visited && r.cleared) {
+        for (final d in r.doors) {
+          shown.add(r.cell.step(d));
+        }
+      }
     }
     if (peek) {
       for (final d in run.room.doors) {

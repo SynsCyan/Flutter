@@ -133,8 +133,9 @@ save(opened.resize((dw, dh), Image.BOX), "door_up_open")
 save(flip_v(top_closed), "door_down_closed")
 save(flip_v(opened.resize((dw, dh), Image.BOX)), "door_down_open")
 # 옆문: "좌우 문은 너무 낮다"(12/20) → 3칸(48픽셀) 높이로 키워요.
+# "옆문 폭을 줄이자"(12/21) → 높이는 그대로 두고 가로 폭을 21에서 벽 두께인 16픽셀로 줄여요.
 SIDE = 48 / 226
-sw, sh = round(97 * SIDE), 48
+sw, sh = 16, 48
 left_open = cut(mock, (75, 312, 172, 538), (sw, sh))
 right_closed = cut(mock, (1172, 312, 1269, 538), (sw, sh))
 save(left_open.copy(), "door_left_open")
