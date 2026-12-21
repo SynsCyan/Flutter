@@ -54,7 +54,7 @@ class WickSprites {
       'relic_$r',
     for (final m in ['treasure', 'owlShop', 'boss', 'trap', 'fog']) 'mm_$m',
     // HUD 판 테두리·기름 막대 틀(잼민이 HUD 프레임)
-    'hud_panel', 'hud_oil_frame', 'hud_box', 'door_stairs',
+    'hud_panel', 'hud_oil_frame', 'hud_box', 'door_stairs', 'door_stairs_closed', 'door_stairs_opening',
     // 12/20 밤 잼민이 두 번째 묶음(tool/art/art_batch2.py)
     // 양손검 루멘
     for (final d in ['down', 'up', 'left', 'right']) ...['hero2h_${d}_0', 'hero2h_${d}_1', 'hero2h_attack_$d'],

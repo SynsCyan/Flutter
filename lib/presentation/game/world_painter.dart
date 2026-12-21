@@ -588,36 +588,43 @@ class WorldPainter {
     // 계단은 이제 위쪽 벽의 계단 문으로 그려요(_walls, 12/21).
   }
 
-  /// 보스방 위쪽 벽의 계단 문(12/21 시안님 결정): 안쪽 계단에서 주황빛이 새고 불티가 올라와요.
+  /// 보스방 위쪽 벽의 계단 문(12/21 시안님 결정, 잼민이 08번 그림).
+  /// 특성을 고르기 전엔 닫힌 돌문, 고르면 0.9초 동안 갈라지며 빛이 새고, 그다음 계단이 보여요.
   static void _stairsDoor(Canvas canvas, FloorRun run, double t) {
-    if (!run.stairsOpen) return;
+    if (run.room.type != RoomType.boss) return;
     final tile = run.layout.stairsDoorTile;
     final cx = (tile.x + 0.5) * tileSize;
-    const top = tileSize - 28.0;
-    final img = WickSprites.current?['door_stairs'];
-    final pulse = 0.75 + 0.25 * math.sin(t * 3.2);
-    // 문 앞 바닥에 번지는 빛
-    canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx, tileSize + 6), width: 40, height: 18),
-        Paint()
-          ..color = WickColors.flame.withValues(alpha: 0.22 * pulse)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
-    if (img != null) {
-      _at(canvas, 'door_stairs', cx - img.width / 2, top);
-    } else {
-      canvas.drawRect(Rect.fromLTWH(cx - 10, top + 6, 20, 22), Paint()..color = WickColors.night);
+    final opened = run.stairsOpenedAt;
+    final age = opened == null ? -1.0 : run.elapsed - opened;
+    final name = !run.stairsOpen
+        ? 'door_stairs_closed'
+        : age < FloorRun.stairsOpenSeconds
+            ? 'door_stairs_opening'
+            : 'door_stairs';
+    final img = WickSprites.current?[name];
+    const bottom = tileSize + 2.0; // 문 아래 끝은 바닥 줄에 맞춰요(위 문과 같은 높이).
+    final top = bottom - (img?.height ?? 30);
+    if (run.stairsOpen) {
+      final pulse = 0.75 + 0.25 * math.sin(t * 3.2);
+      // 문 앞 바닥에 번지는 빛
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset(cx, tileSize + 6), width: 40, height: 18),
+          Paint()
+            ..color = WickColors.flame.withValues(alpha: 0.22 * pulse)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
     }
-    // 문 안쪽 깊은 곳의 빛과 올라오는 불티
-    canvas.drawCircle(
-        Offset(cx, top + 9),
-        6,
-        Paint()
-          ..color = WickColors.lanternGlow.withValues(alpha: 0.35 * pulse)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    if (img != null) {
+      _at(canvas, name, cx - img.width / 2, top);
+    } else {
+      canvas.drawRect(Rect.fromLTWH(cx - 10, top + 6, 20, 24),
+          Paint()..color = run.stairsOpen ? WickColors.night : WickColors.wallTop);
+    }
+    if (!run.stairsOpen || age < FloorRun.stairsOpenSeconds) return;
+    // 문 안쪽에서 올라오는 불티
     for (var i = 0; i < 4; i++) {
       final k = (t * 0.6 + i / 4) % 1;
       final x = cx + math.sin(t * 2 + i * 1.7) * 4;
-      final y = top + 24 - k * 18;
+      final y = top + 24 - k * 16;
       canvas.drawRect(Rect.fromLTWH(x.roundToDouble(), y.roundToDouble(), 1, 1),
           Paint()..color = WickColors.lanternGlow.withValues(alpha: 1 - k));
     }

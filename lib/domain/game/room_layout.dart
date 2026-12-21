@@ -46,9 +46,11 @@ class RoomLayout {
 
   /// 문으로 들어왔을 때 서는 자리(문 바로 안쪽 칸).
   /// 보스방에서 다음 층으로 내려가는 계단 문 자리(위쪽 벽, 12/21 시안님 결정).
-  /// 위쪽에 들어온 문이 있으면 그 문에서 오른쪽으로 4칸 떨어진 곳에 열어요.
-  ({int x, int y}) get stairsDoorTile =>
-      doorTiles.containsKey(Dir.up) ? (x: width ~/ 2 + 4, y: 0) : (x: width ~/ 2, y: 0);
+  /// 규칙(12/21 시안님): 위쪽 문 자리(가운데)를 기준으로 오른쪽에 2칸쯤 띄워서 둬요.
+  /// 위쪽 문이 실제로 있든 없든 늘 같은 자리예요. 문 그림 폭이 약 1.6칸이라
+  /// 가운데끼리 4칸 떨어지면 두 문 사이가 약 2.4칸 비어요.
+  static const int stairsDoorOffset = 4;
+  ({int x, int y}) get stairsDoorTile => (x: width ~/ 2 + stairsDoorOffset, y: 0);
 
   Vec entryPoint(Dir fromDoor) {
     final t = doorTiles[fromDoor]!;
