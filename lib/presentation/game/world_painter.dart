@@ -615,7 +615,7 @@ class WorldPainter {
     if (p.isPickingUp) {
       // 아이템을 머리 위로 들어요(첫 테스트 후기 12/19).
       if (!_spr(canvas, 'hero_pickup', feet, bottom: true)) return false;
-      _pickupItem(canvas, p.pickupShow, feet - const Offset(0, 22), t);
+      _pickupItem(canvas, p.pickupShow, feet - const Offset(0, 22), t, run.lastRelic?.name);
       return true;
     }
     if (p.isSidestepping) {
@@ -631,13 +631,15 @@ class WorldPainter {
   }
 
   /// 머리 위로 든 물건. 반짝이는 빛 위에 물건 모양을 작게 그려요.
-  static void _pickupItem(Canvas canvas, PickupShow? what, Offset at, double t) {
+  static void _pickupItem(Canvas canvas, PickupShow? what, Offset at, double t, [String? relic]) {
     final glow = 0.35 + 0.15 * math.sin(t * 10);
     canvas.drawCircle(at, 7, Paint()..color = WickColors.lanternGlow.withValues(alpha: glow));
     switch (what) {
       case PickupShow.soul:
         if (_sprSized(canvas, 'flame_lit', at, 10)) return;
       case PickupShow.relic:
+        // 잼민이 유물 아이콘(12/20)이 있으면 그 그림을 들어요.
+        if (relic != null && _sprSized(canvas, 'relic_$relic', at, 12)) return;
         final path = Path()
           ..moveTo(at.dx, at.dy - 4)
           ..lineTo(at.dx + 4, at.dy)

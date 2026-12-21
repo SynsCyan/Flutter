@@ -2,11 +2,14 @@
 //
 // 가 본 방만 보여요. 등불 기름이 70 이상이면 지금 방의 옆방 종류까지 미리 보여요.
 // 방 안의 작은 네모 색: 빨강 보스방, 노랑 보물방, 청록 올빼미 상점방, 주황 함정 방, 보라 안개 방.
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/game/floor_run.dart';
 import '../../domain/game/floor_map.dart';
 import '../../domain/game/geometry.dart';
+import '../../infrastructure/game/wick_sprites.dart';
 import 'palette.dart';
 
 class MiniMap extends StatelessWidget {
@@ -38,7 +41,9 @@ class _MiniMapPainter extends CustomPainter {
         shown.add(run.room.cell.step(d));
       }
     }
-    final link = Paint()..color = const Color(0x88A0A8C0)..strokeWidth = 1.5;
+    final link = Paint()
+      ..color = const Color(0x88A0A8C0)
+      ..strokeWidth = 1.5;
     for (final c in shown) {
       final r = run.map.rooms[c]!;
       for (final d in r.doors) {
@@ -71,7 +76,17 @@ class _MiniMapPainter extends CustomPainter {
         _ => null,
       };
       if (mark != null && (r.visited || peek)) {
-        canvas.drawRect(rect.deflate(cell * 0.18), Paint()..color = mark);
+        // 특수방은 잼민이 미니맵 아이콘(12/20)으로 보여 줘요. 그림이 없으면 색 네모.
+        final icon = WickSprites.current?['mm_${r.type.name}'];
+        if (icon != null) {
+          final s = cell * 0.95;
+          final w = icon.width * s / math.max(icon.width, icon.height);
+          final h = icon.height * s / math.max(icon.width, icon.height);
+          canvas.drawImageRect(icon, Rect.fromLTWH(0, 0, icon.width.toDouble(), icon.height.toDouble()),
+              Rect.fromCenter(center: rect.center, width: w, height: h), Paint()..filterQuality = FilterQuality.none);
+        } else {
+          canvas.drawRect(rect.deflate(cell * 0.18), Paint()..color = mark);
+        }
       }
     }
   }

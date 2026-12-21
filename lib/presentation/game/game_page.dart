@@ -234,7 +234,7 @@ class _ShopPanel extends StatelessWidget {
       if (relic != null)
         ShopEntry(
           key: const Key('buy_relic'),
-          icon: 'item_book',
+          icon: 'assets/sprites/relic_${relic.name}.png',
           name: '유물: ${relic.koreanName}',
           description: relic.description,
           price: '${Tuning.shopRelicPrice}',
@@ -249,7 +249,7 @@ class _ShopPanel extends StatelessWidget {
       for (final r in run.relics.toList())
         ShopEntry(
           key: Key('sell_${r.name}'),
-          icon: 'item_book',
+          icon: 'assets/sprites/relic_${r.name}.png',
           name: r.koreanName,
           description: '${r.description} · 팔면 효과가 사라져요.',
           price: '+${r.sellPrice}',

@@ -110,9 +110,7 @@ class _TouchControlsState extends State<TouchControls> {
               },
               onPointerUp: (e) => _releaseStick(e.pointer),
               onPointerCancel: (e) => _releaseStick(e.pointer),
-              child: CustomPaint(
-                painter: _StickPainter(_stickOrigin, _stickNow, l.stickRadius, l.stickCenter),
-              ),
+              child: _Stick(_stickOrigin, _stickNow, l.stickRadius, l.stickCenter),
             ),
           ),
           // 오른쪽 판 아래: [구르기·특수키][랜턴] / [공격]
@@ -124,6 +122,7 @@ class _TouchControlsState extends State<TouchControls> {
               size: l.big,
               label: '공격',
               icon: Icons.flash_on,
+              art: 'button_attack',
               onChanged: (down) => input.attackHeld = down,
             ),
           ),
@@ -144,6 +143,7 @@ class _TouchControlsState extends State<TouchControls> {
                     SpecialAction.dodge => Icons.directions_run,
                   },
                   enabled: true,
+                  art: a == SpecialAction.dodge ? 'button_dodge' : 'button_blank',
                   onTap: input.pressSpecial,
                 );
               },
@@ -174,6 +174,7 @@ class _TouchControlsState extends State<TouchControls> {
               label: '',
               icon: Icons.pause,
               enabled: true,
+              art: 'button_pause',
               onTap: widget.onPause,
             ),
           ),
@@ -200,34 +201,36 @@ String specialLabel(SpecialAction a) => switch (a) {
       SpecialAction.dodge => '구르기',
     };
 
-class _StickPainter extends CustomPainter {
+/// 조이스틱: 받침과 손잡이는 잼민이 HUD 프레임에서 자른 그림이에요(12/20).
+/// 손을 안 댔을 때는 왼쪽 판 아래 자리에, 손을 대면 누른 자리에 받침이 생겨요.
+class _Stick extends StatelessWidget {
   final Offset? origin;
   final Offset? now;
   final double radius;
-  final Offset home; // 왼쪽 판 아래 받침 자리
-  _StickPainter(this.origin, this.now, this.radius, this.home);
+  final Offset home;
+  const _Stick(this.origin, this.now, this.radius, this.home);
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final o = origin, n = now;
-    if (o == null || n == null) {
-      // 손을 안 댔을 때도 왼쪽 판 아래에 받침이 보여요.
-      canvas.drawCircle(home, radius, Paint()..color = const Color(0x22FFFFFF));
-      canvas.drawCircle(home, radius, Paint()
-        ..color = const Color(0x55FFFFFF)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2);
-      canvas.drawCircle(home, radius * 0.45, Paint()..color = const Color(0x55FFFFFF));
-      return;
+  Widget build(BuildContext context) {
+    final o = origin ?? home;
+    var d = Offset.zero;
+    if (origin != null && now != null) {
+      d = now! - origin!;
+      if (d.distance > radius) d = d / d.distance * radius;
     }
-    canvas.drawCircle(o, radius, Paint()..color = const Color(0x33FFFFFF));
-    var d = n - o;
-    if (d.distance > radius) d = d / d.distance * radius;
-    canvas.drawCircle(o + d, radius * 0.45, Paint()..color = const Color(0x88FFFFFF));
+    final knob = radius * 0.95;
+    Widget img(String name, Offset c, double r) => Positioned(
+          left: c.dx - r,
+          top: c.dy - r,
+          width: r * 2,
+          height: r * 2,
+          child: Image.asset('assets/ui/hud/$name.png', filterQuality: FilterQuality.none, gaplessPlayback: true),
+        );
+    return Stack(clipBehavior: Clip.none, children: [
+      img('stick_base', o, radius),
+      img('stick_knob', o + d * 0.6, knob * 0.5),
+    ]);
   }
-
-  @override
-  bool shouldRepaint(_StickPainter old) => old.origin != origin || old.now != now || old.home != home;
 }
 
 /// 랜턴 버튼 하나에 두 가지: 짧게 톡(0.25초 안에 뗌) = 불꽃 던지기, 1초 꾹 = 기름 채우기.
@@ -288,7 +291,13 @@ class _LanternButtonState extends State<_LanternButton> {
         Opacity(
           opacity: widget.cooldown > 0 ? 0.45 : 1,
           child: _ButtonFace(
-              size: widget.size, label: '랜턴', icon: Icons.local_fire_department, enabled: true, color: WickColors.oil),
+              size: widget.size,
+              label: '랜턴',
+              icon: Icons.local_fire_department,
+              enabled: true,
+              color: WickColors.oil,
+              art: 'button_lantern',
+              showLabel: false),
         ),
         if (widget.progress > 0)
           SizedBox(
@@ -307,6 +316,7 @@ class _TapButton extends StatelessWidget {
   final IconData icon;
   final bool enabled;
   final VoidCallback onTap;
+  final String? art;
 
   const _TapButton({
     super.key,
@@ -315,13 +325,14 @@ class _TapButton extends StatelessWidget {
     required this.icon,
     required this.enabled,
     required this.onTap,
+    this.art,
   });
 
   @override
   Widget build(BuildContext context) {
     return Listener(
       onPointerDown: enabled ? (_) => onTap() : null,
-      child: _ButtonFace(size: size, label: label, icon: icon, enabled: enabled),
+      child: _ButtonFace(size: size, label: label, icon: icon, enabled: enabled, art: art),
     );
   }
 }
@@ -331,6 +342,7 @@ class _HoldButton extends StatelessWidget {
   final String label;
   final IconData icon;
   final ValueChanged<bool> onChanged;
+  final String? art;
 
   const _HoldButton({
     super.key,
@@ -338,6 +350,7 @@ class _HoldButton extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onChanged,
+    this.art,
   });
 
   @override
@@ -346,7 +359,7 @@ class _HoldButton extends StatelessWidget {
       onPointerDown: (_) => onChanged(true),
       onPointerUp: (_) => onChanged(false),
       onPointerCancel: (_) => onChanged(false),
-      child: _ButtonFace(size: size, label: label, icon: icon, enabled: true),
+      child: _ButtonFace(size: size, label: label, icon: icon, enabled: true, art: art, showLabel: false),
     );
   }
 }
@@ -357,10 +370,15 @@ class _RingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawArc(Offset.zero & size, -1.5708, 6.2832 * progress, false, Paint()
-      ..color = WickColors.oil
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4);
+    canvas.drawArc(
+        Offset.zero & size,
+        -1.5708,
+        6.2832 * progress,
+        false,
+        Paint()
+          ..color = WickColors.oil
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4);
   }
 
   @override
@@ -374,17 +392,47 @@ class _ButtonFace extends StatelessWidget {
   final bool enabled;
   final Color? color;
 
+  /// 잼민이 HUD 프레임(12/20)에서 자른 버튼 그림 이름(assets/ui/hud/). 그림 안에 아이콘이 있어요.
+  /// 'button_blank'처럼 빈 버튼이면 [icon]을 위에 얹어요.
+  final String? art;
+  final bool showLabel;
+
   const _ButtonFace({
     required this.size,
     required this.label,
     required this.icon,
     required this.enabled,
     this.color,
+    this.art,
+    this.showLabel = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final fg = enabled ? (color ?? WickColors.text) : const Color(0xFF6B6B6B);
+    final pic = art;
+    if (pic != null) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: Stack(alignment: Alignment.center, children: [
+          Image.asset('assets/ui/hud/$pic.png',
+              width: size, height: size, filterQuality: FilterQuality.none, gaplessPlayback: true),
+          if (pic == 'button_blank') Icon(icon, color: const Color(0xFFE8CFA0), size: size * 0.4),
+          if (showLabel && label.isNotEmpty)
+            Positioned(
+              bottom: 0,
+              child: Text(label,
+                  style: TextStyle(
+                      fontFamily: 'Roboto',
+                      color: fg,
+                      fontSize: size * 0.17,
+                      height: 1,
+                      shadows: const [Shadow(color: Color(0xFF000000), blurRadius: 2)])),
+            ),
+        ]),
+      );
+    }
     return Container(
       width: size,
       height: size,
@@ -395,8 +443,7 @@ class _ButtonFace extends StatelessWidget {
       ),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Icon(icon, color: fg, size: size * 0.42),
-        if (label.isNotEmpty)
-          Text(label, style: TextStyle(color: fg, fontSize: size * 0.16, height: 1)),
+        if (label.isNotEmpty) Text(label, style: TextStyle(color: fg, fontSize: size * 0.16, height: 1)),
       ]),
     );
   }
