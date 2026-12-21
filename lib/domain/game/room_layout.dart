@@ -40,12 +40,16 @@ class RoomLayout {
   }
 
   /// 칸 한가운데의 픽셀 위치.
-  static Vec centerOf(int x, int y) =>
-      Vec((x + 0.5) * tileSize, (y + 0.5) * tileSize);
+  static Vec centerOf(int x, int y) => Vec((x + 0.5) * tileSize, (y + 0.5) * tileSize);
 
   Vec get center => Vec(pixelWidth / 2, pixelHeight / 2);
 
   /// 문으로 들어왔을 때 서는 자리(문 바로 안쪽 칸).
+  /// 보스방에서 다음 층으로 내려가는 계단 문 자리(위쪽 벽, 12/21 시안님 결정).
+  /// 위쪽에 들어온 문이 있으면 그 문에서 오른쪽으로 4칸 떨어진 곳에 열어요.
+  ({int x, int y}) get stairsDoorTile =>
+      doorTiles.containsKey(Dir.up) ? (x: width ~/ 2 + 4, y: 0) : (x: width ~/ 2, y: 0);
+
   Vec entryPoint(Dir fromDoor) {
     final t = doorTiles[fromDoor]!;
     return centerOf(t.x - fromDoor.dx, t.y - fromDoor.dy);
@@ -209,10 +213,12 @@ class RoomLayout {
       template = trapTemplate;
     }
 
-    final tiles = List.generate(h, (y) => List.generate(w, (x) {
-          final edge = x == 0 || y == 0 || x == w - 1 || y == h - 1;
-          return edge ? Tile.wall : Tile.floor;
-        }));
+    final tiles = List.generate(
+        h,
+        (y) => List.generate(w, (x) {
+              final edge = x == 0 || y == 0 || x == w - 1 || y == h - 1;
+              return edge ? Tile.wall : Tile.floor;
+            }));
     final spawns = <EnemySpawn>[];
 
     if (template != null) {

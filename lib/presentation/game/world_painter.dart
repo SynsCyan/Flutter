@@ -308,6 +308,8 @@ class WorldPainter {
     }
     for (var cx = 2.5 * t; cx < w - 2.5 * t; cx += 2 * t) {
       if (doorX != null && (cx - doorX).abs() < 3 * t) continue;
+      // 보스방 계단 문 자리 근처도 비워요(문은 특성을 고른 뒤에 생겨요).
+      if (run.room.type == RoomType.boss && (cx - (l.stairsDoorTile.x + 0.5) * t).abs() < 2 * t) continue;
       switch (_hash(cx.toInt(), l.width) % 7) {
         case 0 when !dark:
           deco('wall_torch', cx, -6);
@@ -358,6 +360,7 @@ class WorldPainter {
           _at(canvas, 'door_right_$st', w - t, cy - 24);
       }
     }
+    _stairsDoor(canvas, run, run.elapsed);
   }
 
   static void _tiles(Canvas canvas, FloorRun run) {
@@ -582,13 +585,41 @@ class WorldPainter {
       canvas.drawOval(Rect.fromCenter(center: _o(a - const Vec(0, 7)), width: 7 * flick, height: 10 * flick),
           Paint()..color = used ? WickColors.ash : WickColors.flame);
     }
-    final s = _frontPass ? null : run.stairsPos; // 계단은 바닥이라 늘 뒤에 그려요.
-    if (s != null && _spr(canvas, 'stairs', _o(s))) return;
-    if (s != null) {
-      for (var i = 0; i < 4; i++) {
-        canvas.drawRect(Rect.fromCenter(center: _o(s + Vec(0, i * 3.0 - 4)), width: 14 - i * 2.5, height: 3),
-            Paint()..color = Color.lerp(WickColors.wallTop, WickColors.night, i / 3)!);
-      }
+    // 계단은 이제 위쪽 벽의 계단 문으로 그려요(_walls, 12/21).
+  }
+
+  /// 보스방 위쪽 벽의 계단 문(12/21 시안님 결정): 안쪽 계단에서 주황빛이 새고 불티가 올라와요.
+  static void _stairsDoor(Canvas canvas, FloorRun run, double t) {
+    if (!run.stairsOpen) return;
+    final tile = run.layout.stairsDoorTile;
+    final cx = (tile.x + 0.5) * tileSize;
+    const top = tileSize - 28.0;
+    final img = WickSprites.current?['door_stairs'];
+    final pulse = 0.75 + 0.25 * math.sin(t * 3.2);
+    // 문 앞 바닥에 번지는 빛
+    canvas.drawOval(
+        Rect.fromCenter(center: Offset(cx, tileSize + 6), width: 40, height: 18),
+        Paint()
+          ..color = WickColors.flame.withValues(alpha: 0.22 * pulse)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+    if (img != null) {
+      _at(canvas, 'door_stairs', cx - img.width / 2, top);
+    } else {
+      canvas.drawRect(Rect.fromLTWH(cx - 10, top + 6, 20, 22), Paint()..color = WickColors.night);
+    }
+    // 문 안쪽 깊은 곳의 빛과 올라오는 불티
+    canvas.drawCircle(
+        Offset(cx, top + 9),
+        6,
+        Paint()
+          ..color = WickColors.lanternGlow.withValues(alpha: 0.35 * pulse)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    for (var i = 0; i < 4; i++) {
+      final k = (t * 0.6 + i / 4) % 1;
+      final x = cx + math.sin(t * 2 + i * 1.7) * 4;
+      final y = top + 24 - k * 18;
+      canvas.drawRect(Rect.fromLTWH(x.roundToDouble(), y.roundToDouble(), 1, 1),
+          Paint()..color = WickColors.lanternGlow.withValues(alpha: 1 - k));
     }
   }
 

@@ -219,8 +219,15 @@ class FloorRun implements EnemyWorld {
   bool isPit(int x, int y) => pits.containsKey(_tileKey(x, y));
   bool isCracking(int x, int y) => cracking.containsKey(_tileKey(x, y));
 
-  Vec? get stairsPos =>
-      (room.type == RoomType.boss && (altar?.stairsOpen ?? false)) ? RoomLayout.centerOf(layout.width ~/ 2, 2) : null;
+  /// 계단 문이 열렸는지: 보스방에서 특성을 고르면 위쪽 벽에 계단 문이 생겨요(12/21).
+  bool get stairsOpen => room.type == RoomType.boss && (altar?.stairsOpen ?? false);
+
+  /// 계단 문 바로 앞 바닥(이곳에 서거나, 문 쪽으로 밀면 다음 층으로 가요).
+  Vec? get stairsPos {
+    if (!stairsOpen) return null;
+    final t = layout.stairsDoorTile;
+    return RoomLayout.centerOf(t.x, t.y + 1);
+  }
 
   /// 이 위치가 지금 보이는지(어두운 방에서는 등불 빛 안만 보여요).
   bool isVisible(Vec p, {double margin = 0}) {
@@ -340,7 +347,8 @@ class FloorRun implements EnemyWorld {
       }
     }
     final s = stairsPos;
-    if (s != null && s.distanceTo(p.pos) < tileSize * 0.7) {
+    if (s != null &&
+        (s.distanceTo(p.pos) < tileSize * 0.7 || _touchesDoor(p.pos, Dir.up, layout.stairsDoorTile, input.move))) {
       phase = RunPhase.cleared;
     }
   }
