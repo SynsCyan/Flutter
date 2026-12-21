@@ -1,5 +1,7 @@
 // presentation 계층: 오른쪽 위 작은 층 지도(미니맵)
 //
+// 지금 있는 방을 늘 가운데에 두고, 방을 옮기면 지도가 부드럽게 따라 움직여요(12/21 시안님 요청).
+// 틀 밖으로 나가는 방은 잘라서 안 보여요.
 // 가 본 방만 보여요. 등불 기름이 70 이상이면 지금 방의 옆방 종류까지 미리 보여요.
 // 방 안의 작은 네모 색: 빨강 보스방, 노랑 보물방, 청록 올빼미 상점방, 주황 함정 방, 보라 안개 방.
 import 'dart:math' as math;
@@ -12,22 +14,50 @@ import '../../domain/game/geometry.dart';
 import '../../infrastructure/game/wick_sprites.dart';
 import 'palette.dart';
 
-class MiniMap extends StatelessWidget {
+class MiniMap extends StatefulWidget {
   final FloorRun run;
   final double cell;
   const MiniMap({super.key, required this.run, this.cell = 9});
 
   @override
+  State<MiniMap> createState() => _MiniMapState();
+}
+
+class _MiniMapState extends State<MiniMap> {
+  /// 지도 가운데에 오는 칸 위치(칸 단위). 지금 방 쪽으로 조금씩 따라가요.
+  Offset? _focus;
+  final Stopwatch _clock = Stopwatch()..start();
+
+  Offset _target() => Offset(widget.run.room.cell.x + 0.5, widget.run.room.cell.y + 0.5);
+
+  @override
   Widget build(BuildContext context) {
-    final s = FloorMap.gridSize * cell;
-    return SizedBox(width: s, height: s, child: CustomPaint(painter: _MiniMapPainter(run, cell)));
+    final target = _target();
+    final dt = _clock.elapsedMicroseconds / 1e6;
+    _clock.reset();
+    final f = _focus;
+    if (f == null || (f - target).distance > FloorMap.gridSize) {
+      _focus = target;
+    } else {
+      // 약 0.15초 안에 거의 다 따라가요.
+      final k = 1 - math.exp(-dt * 20);
+      final next = Offset.lerp(f, target, k)!;
+      _focus = (next - target).distance < 0.01 ? target : next;
+    }
+    final s = FloorMap.gridSize * widget.cell;
+    return SizedBox(
+      width: s,
+      height: s,
+      child: ClipRect(child: CustomPaint(painter: _MiniMapPainter(widget.run, widget.cell, _focus!))),
+    );
   }
 }
 
 class _MiniMapPainter extends CustomPainter {
   final FloorRun run;
   final double cell;
-  _MiniMapPainter(this.run, this.cell);
+  final Offset focus;
+  _MiniMapPainter(this.run, this.cell, this.focus);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -88,10 +118,21 @@ class _MiniMapPainter extends CustomPainter {
           canvas.drawRect(rect.deflate(cell * 0.18), Paint()..color = mark);
         }
       }
+      if (r == run.room && mark != null) {
+        // 특수방 아이콘에 가려도 지금 있는 방인 걸 알 수 있게 테두리를 둘러요.
+        canvas.drawRect(
+            rect.inflate(cell * 0.12),
+            Paint()
+              ..color = WickColors.retriever
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.2);
+      }
     }
   }
 
-  Offset _center(Cell c) => Offset((c.x + 0.5) * cell, (c.y + 0.5) * cell);
+  Offset _center(Cell c) => Offset((c.x + 0.5 - focus.dx) * cell + _half, (c.y + 0.5 - focus.dy) * cell + _half);
+
+  double get _half => FloorMap.gridSize * cell / 2;
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
