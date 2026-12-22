@@ -18,7 +18,8 @@ enum Weapon {
   twoHandSword('양손검', Hand.two, 1.5, 1.4, reachTiles: 2.0, arcDegrees: 220, knockback: 12),
   // 12/23 시안님 "사거리는 좀 줄이자": 6칸 → 4칸
   bow('활', Hand.two, 0.7, 1.0, reachTiles: 4.0, arcDegrees: 0, knockback: 2),
-  staff('스태프', Hand.two, 0.7, 1.0, reachTiles: 6.0, arcDegrees: 0, knockback: 2),
+  // 12/23 시안님 "엠버 스태프 공격은 버프": 피해 ×0.7 → ×1.0, 맞은 적 둘레 1칸에 0.7 피해(floor_run).
+  staff('스태프', Hand.two, 1.0, 1.0, reachTiles: 6.0, arcDegrees: 0, knockback: 2),
   greatAxe('큰 도끼', Hand.two, 1.5, 1.4, reachTiles: 1.8, arcDegrees: 160, knockback: 12),
   spear('창', Hand.two, 1.0, 1.0, reachTiles: 2.0, arcDegrees: 30, knockback: 6);
 
@@ -44,5 +45,7 @@ enum Weapon {
 
   /// 랜턴 불꽃 던지기를 쓸 수 있는지.
   /// 양손 무기는 두 손이 무기를 쥐어서 못 써요. 스태프(랜턴 지팡이)만 예외예요.
-  bool get allowsFlameThrow => !isTwoHanded || this == Weapon.staff;
+  /// 랜턴 불꽃 던지기를 쓸 수 있는지. 양손 무기는 못 써요.
+  /// 12/23: 스태프도 막았어요(시안님 "대신 랜턴공격은 안되로", 스태프 버프의 대가).
+  bool get allowsFlameThrow => !isTwoHanded;
 }

@@ -68,4 +68,21 @@ void main() {
     expect(run.projectiles.first.arrow, isTrue);
     expect(run.projectiles.first.travelLeft, lessThanOrEqualTo(4 * tileSize));
   });
+
+  test('엠버 스태프: 맞은 적 둘레 1칸 적에게 0.7 피해, 랜턴 불꽃은 못 던져요', () {
+    final run = FloorRun.start(seed: 3, character: Character.fox);
+    expect(run.flameAvailable, isFalse);
+    final a = Enemy(EnemyKind.waxBlob, run.player.pos + const Vec(40, 0));
+    final b = Enemy(EnemyKind.waxBlob, run.player.pos + const Vec(52, 0));
+    final far = Enemy(EnemyKind.waxBlob, run.player.pos + const Vec(40, 40));
+    run.enemies.addAll([a, b, far]);
+    run.player.facing = const Vec(1, 0);
+    run.update(1 / 60, GameInput()..attackHeld = true);
+    for (var i = 0; i < 30 && run.projectiles.isNotEmpty; i++) {
+      run.update(1 / 60, GameInput());
+    }
+    expect(a.hp, lessThanOrEqualTo(EnemyKind.waxBlob.hp - 1.0 + 1e-6));
+    expect(b.hp, lessThan(EnemyKind.waxBlob.hp));
+    expect(far.hp, EnemyKind.waxBlob.hp);
+  });
 }
