@@ -1,8 +1,9 @@
 """잼민이 캐릭터 자세 시트(6x4)와 무기 시트(5x3)를 게임 그림으로 바꿔요(12/22).
 
 usage: python3 -I char_layers.py IN_DIR SPRITES_OUT DART_OUT
-  IN_DIR 안에: lumen_one.png lumen_two.png lumen_bow.png lumen_staff.png
-              lumen_scythe.png lumen_spear.png weapons.png
+  IN_DIR 안에: <캐릭터>_<자세>.png (캐릭터 lumen·ember·silk·bern, 자세 one·two·bow·staff·scythe·spear)
+              weapons.png
+  12/22: 루멘 말고 엠버(여우)·실크(고양이)·베른(곰) 시트도 같은 방식으로 잘라요.
 - 캐릭터 시트 1장 -> 한 장짜리 그림(아틀라스) layer_<캐릭터>_<자세>.png
   칸 크기 CELL_W x CELL_H, 줄 = 아래·위·왼쪽·오른쪽, 칸 = 서기·걷기·준비·공격·구르기·(아래 줄 맞음, 위 줄 줍기)
 - 무기 13종 -> wpn_<이름>.png (모두 위쪽을 가리켜요)
@@ -25,6 +26,7 @@ INSET = 4  # 칸 테두리 선(대형낫 시트)을 피해요
 DIRS = ["down", "up", "left", "right"]
 FRAMES = ["0", "1", "wind", "hit", "dodge", "extra"]
 POSES = ["one", "two", "bow", "staff", "scythe", "spear"]
+CHARS = ["lumen", "ember", "silk", "bern"]
 
 
 def masks(arr):
@@ -103,7 +105,7 @@ def centroid(m):
 
 
 # ───────── 캐릭터 시트 ─────────
-grips = {}  # (pose, dir, frame) -> {"g": (x, y), "b": (x, y)} 게임 픽셀, 칸 왼쪽 위 기준
+grips = {}  # (char, pose, dir, frame) -> {"g": (x, y), "b": (x, y)} 게임 픽셀, 칸 왼쪽 위 기준
 
 
 def do_sheet(char, pose):
@@ -131,26 +133,28 @@ def do_sheet(char, pose):
                 p = centroid(m)
                 if p:
                     entry[key] = (round(p[0] * sx, 1), round(p[1] * sy, 1))
-            grips[(pose, d, f)] = entry
+            grips[(char, pose, d, f)] = entry
     atlas.save(os.path.join(OUT, f"layer_{char}_{pose}.png"))
     return True
 
 
-done = [p for p in POSES if do_sheet("lumen", p)]
+done = {c: [p for p in POSES if do_sheet(c, p)] for c in CHARS}
+done = {c: ps for c, ps in done.items() if ps}
 
 # 빠진 점 채우기: 같은 줄 첫 칸 → 한손 자세의 같은 칸 → 기본 자리(아래를 볼 때 몸 왼쪽 손)
 DEFAULT_G = {"down": (6.5, 14.5), "up": (15.5, 14.5), "left": (6.5, 14.5), "right": (11.5, 14.5)}
 DEFAULT_B = {"down": (14.5, 14.5), "up": (6.5, 14.5), "left": (11.0, 14.5), "right": (14.5, 14.5)}
-for pose in done:
+for char, poses in done.items():
+  for pose in poses:
     for d in DIRS:
         for f in FRAMES:
-            e = grips.get((pose, d, f))
+            e = grips.get((char, pose, d, f))
             if e is None:
                 continue
             for key, default in (("g", DEFAULT_G), ("b", DEFAULT_B)):
                 if key in e:
                     continue
-                for alt in [(pose, d, "0"), ("one", d, f), ("one", d, "0")]:
+                for alt in [(char, pose, d, "0"), (char, "one", d, f), (char, "one", d, "0")]:
                     if key in grips.get(alt, {}):
                         e[key] = grips[alt][key]
                         break
@@ -202,14 +206,15 @@ lines = [
     f"const int layerCellH = {CELL_H};",
     "const List<String> layerDirs = [" + ", ".join(f"'{d}'" for d in DIRS) + "];",
     "const List<String> layerFrames = [" + ", ".join(f"'{f}'" for f in FRAMES) + "];",
-    "const List<String> layerPoses = [" + ", ".join(f"'{p}'" for p in done) + "];",
+    "const List<String> layerPoses = [" + ", ".join(f"'{p}'" for p in POSES) + "];",
+    "const List<String> layerChars = [" + ", ".join(f"'{c}'" for c in done) + "];",
     "",
-    "/// '자세/방향/칸' -> [무기 손 x, y, 랜턴 손 x, y]",
+    "/// '캐릭터/자세/방향/칸' -> [무기 손 x, y, 랜턴 손 x, y]",
     "const Map<String, List<double>> layerHands = {",
 ]
-for (pose, d, f), e in sorted(grips.items()):
+for (char, pose, d, f), e in sorted(grips.items()):
     g, b = e["g"], e["b"]
-    lines.append(f"  '{pose}/{d}/{f}': [{g[0]}, {g[1]}, {b[0]}, {b[1]}],")
+    lines.append(f"  '{char}/{pose}/{d}/{f}': [{g[0]}, {g[1]}, {b[0]}, {b[1]}],")
 lines += ["};", "", "/// 무기 이름 -> 쥐는 자리 [x, y]", "const Map<String, List<double>> weaponGrips = {"]
 for n, g in wgrip.items():
     lines.append(f"  '{n}': [{g[0]}, {g[1]}],")

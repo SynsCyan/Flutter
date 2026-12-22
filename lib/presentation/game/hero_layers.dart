@@ -49,9 +49,12 @@ class HeroLayers {
     final sprites = WickSprites.current;
     if (sprites == null || !ready) return false;
     final p = run.player;
+    // 12/22: 고른 캐릭터(루멘·엠버·실크·베른)의 시트를 써요. 그림이 없으면 루멘으로 그려요.
+    var who = run.character.spriteName;
+    if (sprites['layer_${who}_one'] == null) who = 'lumen';
     var pose = poseFor(p.weapon);
-    if (sprites['layer_lumen_$pose'] == null) pose = p.weapon.isTwoHanded ? 'two' : 'one';
-    if (sprites['layer_lumen_$pose'] == null) pose = 'one';
+    if (sprites['layer_${who}_$pose'] == null) pose = p.weapon.isTwoHanded ? 'two' : 'one';
+    if (sprites['layer_${who}_$pose'] == null) pose = 'one';
 
     String frame;
     var d = dir;
@@ -66,6 +69,8 @@ class HeroLayers {
       showWeapon = false;
     } else if (p.isSidestepping) {
       frame = 'dodge';
+      // 고양이 구르기 칸은 몸을 공처럼 만 모습이라 무기·랜턴을 감춰요.
+      if (run.character.rolls) showWeapon = false;
       d = p.sidestepDir.x.abs() > p.sidestepDir.y.abs()
           ? (p.sidestepDir.x < 0 ? 'left' : 'right')
           : (p.sidestepDir.y < 0 ? 'up' : 'down');
@@ -74,10 +79,10 @@ class HeroLayers {
     } else {
       frame = walkB ? '1' : '0';
     }
-    final hands = layerHands['$pose/$d/$frame'] ?? layerHands['$pose/$d/0'];
+    final hands = layerHands['$who/$pose/$d/$frame'] ?? layerHands['$who/$pose/$d/0'];
     if (hands == null) return false;
 
-    final body = sprites['layer_lumen_$pose']!;
+    final body = sprites['layer_${who}_$pose']!;
     final col = layerFrames.indexOf(frame), row = layerDirs.indexOf(d);
     const cw = layerCellW, ch = layerCellH;
     final topLeft = Offset((feet.dx - cw / 2).roundToDouble(), (feet.dy - ch).roundToDouble());
@@ -166,5 +171,4 @@ class HeroLayers {
     final n = 'wpn_${spriteFor(w)}';
     return WickSprites.current?[n] != null ? n : null;
   }
-
 }

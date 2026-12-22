@@ -5,6 +5,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../../domain/game/character.dart';
+
 const double lobbyW = 1280;
 const double lobbyH = 720;
 
@@ -38,8 +40,17 @@ class LobbySprite {
 
   bool get isHero => id != 'raven';
 
-  /// 골든 리트리버만 데모에서 쓸 수 있어요.
-  bool get playable => id == 'retriever';
+  /// 12/22: 네 캐릭터 모두 고를 수 있어요(시안님 "나머지 캐릭터 작업").
+  bool get playable => character != null;
+
+  /// 이 그림이 어떤 캐릭터인지(까마귀는 null)
+  Character? get character => switch (id) {
+        'retriever' => Character.retriever,
+        'fox' => Character.fox,
+        'cat' => Character.cat,
+        'bear' => Character.bear,
+        _ => null,
+      };
 
   Rect get rect => Rect.fromLTWH(x, y, w, h);
 }

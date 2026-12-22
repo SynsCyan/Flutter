@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../application/game/floor_run.dart';
 import '../../application/game/game_input.dart';
 import '../../domain/game/altar.dart';
+import '../../domain/game/character.dart';
 import '../../domain/game/owl_figurine.dart';
 import '../../domain/game/tuning.dart';
 import '../../domain/game/special_rooms.dart';
@@ -31,7 +32,10 @@ class GamePage extends StatefulWidget {
   /// 테스트나 화면 캡처에서 미리 준비한 판을 넣을 때만 써요.
   final FloorRun? initialRun;
 
-  const GamePage({super.key, this.seed, this.vault, this.initialRun});
+  /// 로비에서 고른 캐릭터. 없으면 루멘(골든 리트리버)이에요.
+  final Character? character;
+
+  const GamePage({super.key, this.seed, this.vault, this.initialRun, this.character});
 
   @override
   State<GamePage> createState() => _GamePageState();
@@ -59,6 +63,7 @@ class _GamePageState extends State<GamePage> {
     _run = prepared ??
         FloorRun.start(
           seed: seed ?? Random().nextInt(1 << 30),
+          character: widget.character ?? Character.retriever,
           onAshOffered: (n) => _vault.add(n),
         );
     _game = WickGame(run: _run, input: _input);
