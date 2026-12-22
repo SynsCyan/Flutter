@@ -7,6 +7,7 @@
 // 데모 1층 흐름: 무기방 → 묘지 방·보물방·올빼미 상점방·함정 방·짙은 안개 방 → 보스방(그을음 쥐 왕) → 제단 → 계단
 import 'dart:math';
 
+import '../../domain/audio/sound.dart';
 import '../../domain/game/altar.dart';
 import '../../domain/game/character.dart';
 import '../../domain/game/enemy.dart';
@@ -125,6 +126,18 @@ class FloorRun implements EnemyWorld {
   final List<Drop> drops = [];
   final List<FloatingText> texts = [];
   final List<Effect> effects = [];
+
+  /// 이번 프레임에 난 소리(12/21). 화면(WickGame)이 꺼내서 틀고 비워요.
+  /// 게임 규칙은 소리를 직접 틀지 않고 "무슨 일이 있었는지"만 쌓아요.
+  final List<Sfx> sounds = [];
+
+  /// 지금 깔려야 할 배경음: 보스가 살아 있는 보스방이면 보스 곡, 아니면 던전 곡.
+  Bgm get bgm => switch (room.type) {
+        RoomType.boss when bossAlive => Bgm.boss,
+        RoomType.owlShop => Bgm.shop,
+        RoomType.treasure => Bgm.treasure,
+        _ => Bgm.dungeon,
+      };
   final Set<Trait> traits = {};
 
   Weapon? pedestalWeapon;
@@ -289,7 +302,10 @@ class FloorRun implements EnemyWorld {
     if (lantern.tick(dt, drainMultiplier: oilDrainMultiplier)) _fearDamage();
     if (phase != RunPhase.playing) return;
 
-    if (stairsOpen) stairsOpenedAt ??= elapsed;
+    if (stairsOpen && stairsOpenedAt == null) {
+      stairsOpenedAt = elapsed;
+      sounds.add(Sfx.stairsOpen);
+    }
     _updateSoulHold(dt, input);
     _updateSpecial(input);
     if (phase != RunPhase.playing) return;
@@ -423,6 +439,7 @@ class FloorRun implements EnemyWorld {
           }
         case RoomType.boss:
           enemies.add(Enemy(EnemyKind.sootRatKing, RoomLayout.centerOf(layout.width ~/ 2, 4)));
+          sounds.add(Sfx.bossRoar);
         default:
           room.cleared = true; // 적이 없는 방
       }
@@ -534,18 +551,23 @@ class FloorRun implements EnemyWorld {
         player.weapon = pedestalWeapon!;
         pedestalWeapon = old;
         _pickupPose(PickupShow.weapon);
+        sounds.add(Sfx.pickup);
         texts.add(FloatingText(player.weapon.koreanName, player.pos - const Vec(0, 12)));
       case Interactable.altar:
         phase = RunPhase.altarMenu;
+        sounds.add(Sfx.altarChime);
       case Interactable.chest:
         _openChest();
+        sounds.add(Sfx.pickup);
       case Interactable.spring:
         lantern.fill();
+        sounds.add(Sfx.oilPickup);
         room.lootTaken = true;
         texts.add(FloatingText('기름 가득', player.pos - const Vec(0, 12)));
       case Interactable.owl:
         owlLine = null;
         phase = RunPhase.shopMenu;
+        sounds.add(Sfx.uiClick);
     }
   }
 
@@ -672,6 +694,7 @@ class FloorRun implements EnemyWorld {
     _lastSafePos = player.pos;
     player.knock = Vec.zero;
     player.sidestepTimer = 0;
+    sounds.add(Sfx.playerHurt);
     texts.add(FloatingText('떨어졌어요!', player.pos - const Vec(0, 12)));
     if (souls.isDead) _die();
   }
@@ -696,6 +719,7 @@ class FloorRun implements EnemyWorld {
     r.apply(lantern, souls, boosts);
     lastRelic = r;
     shopRelicSold = true;
+    sounds.add(Sfx.pickup);
     return true;
   }
 
@@ -717,6 +741,7 @@ class FloorRun implements EnemyWorld {
       case ShopItem.soulShard:
         souls.heal(1);
     }
+    sounds.add(item == ShopItem.oil ? Sfx.oilPickup : Sfx.pickup);
     return true;
   }
 
@@ -726,6 +751,7 @@ class FloorRun implements EnemyWorld {
     if (phase != RunPhase.shopMenu || !relics.remove(relic)) return false;
     relic.remove(lantern, souls, boosts);
     ashCarried += relic.sellPrice; // 파는 값에는 재 주머니 배율을 안 붙여요
+    sounds.add(Sfx.pickup);
     return true;
   }
 
@@ -750,6 +776,7 @@ class FloorRun implements EnemyWorld {
     p.sidestepTimer = Tuning.sidestepSeconds;
     p.sidestepCooldown = Tuning.sidestepCooldown;
     souls.grantInvulnerability(Tuning.sidestepSeconds + 0.05);
+    sounds.add(Sfx.dodge);
     return true;
   }
 
@@ -767,6 +794,7 @@ class FloorRun implements EnemyWorld {
     if (soulHoldProgress >= 1) {
       souls.feedLantern();
       lantern.refill(Tuning.soulToOil);
+      sounds.add(Sfx.ignite);
       texts.add(FloatingText('+${Tuning.soulToOil.toInt()}', player.pos - const Vec(0, 12)));
       soulHoldProgress = 0;
       _soulNeedsRelease = true;
@@ -809,6 +837,7 @@ class FloorRun implements EnemyWorld {
       return;
     }
     p.swingTimer = 0.15;
+    sounds.add(w.isTwoHanded ? Sfx.swingHeavy : Sfx.swing);
     p.swingAngle = p.facing.angle;
     final reach = w.reachTiles * tileSize;
     final halfArc = w.arcDegrees / 2 * pi / 180;
@@ -836,6 +865,7 @@ class FloorRun implements EnemyWorld {
     if (!lantern.spendForFlame()) return;
     _aim();
     _shoot(Tuning.flameRangeTiles, Tuning.flameDamage);
+    sounds.add(Sfx.lanternThrow);
     flameCooldown = Tuning.flameCooldownSeconds;
   }
 
@@ -847,6 +877,7 @@ class FloorRun implements EnemyWorld {
   void _damageEnemy(Enemy e, double base, double knockback) {
     final hit = Luck.rollDamage(base, stats.luck, rng);
     e.hurt(hit.damage, player.pos, knockback);
+    sounds.add(Sfx.hit);
     if (hit.crit) texts.add(FloatingText('치명타!', e.pos - const Vec(0, 10)));
   }
 
@@ -868,6 +899,7 @@ class FloorRun implements EnemyWorld {
       if (gone) {
         projectiles.remove(pr);
         effects.add(Effect(EffectKind.hit, pr.pos));
+        sounds.add(Sfx.fireHit);
       }
     }
   }
@@ -878,6 +910,7 @@ class FloorRun implements EnemyWorld {
       enemies.remove(e);
       _lastKillPos = e.pos;
       effects.add(Effect(EffectKind.smoke, e.pos));
+      sounds.add(Sfx.enemyDie);
       if (e.kind.isBoss) {
         _onBossDefeated(e);
       } else {
@@ -908,6 +941,7 @@ class FloorRun implements EnemyWorld {
       return;
     }
     if (souls.takeHit()) {
+      sounds.add(Sfx.playerHurt);
       player.knock = (player.pos - from).normalized * (Tuning.hitKnockbackPixels * 8);
       if (souls.isDead) _die();
     }
@@ -915,6 +949,7 @@ class FloorRun implements EnemyWorld {
 
   void _fearDamage() {
     souls.loseOne();
+    sounds.add(Sfx.fearTick);
     texts.add(FloatingText('공포!', player.pos - const Vec(0, 12)));
     if (souls.isDead) _die();
   }
@@ -955,11 +990,14 @@ class FloorRun implements EnemyWorld {
     switch (d.kind) {
       case DropKind.oil:
         lantern.refill(d.amount.toDouble());
+        sounds.add(Sfx.oilPickup);
         texts.add(FloatingText('기름 +${d.amount}', player.pos - const Vec(0, 12)));
       case DropKind.ash:
         _gainAsh(d.amount);
+        sounds.add(Sfx.pickup);
       case DropKind.soulShard:
         souls.heal(d.amount);
+        sounds.add(Sfx.pickup);
         texts.add(FloatingText('영혼 +${d.amount}', player.pos - const Vec(0, 12)));
     }
   }
@@ -968,6 +1006,7 @@ class FloorRun implements EnemyWorld {
     if (room.cleared || enemies.isNotEmpty) return;
     room.cleared = true;
     doorsOpen = true;
+    sounds.add(Sfx.doorsOpen);
     // 방 정리 보상(사용자 결정 12/19): 적이 있던 방을 다 깨면 25%로 영혼 1칸이 떨어져요.
     // 보스방은 보스가 이미 영혼을 떨어뜨려서 빼요.
     if (room.type != RoomType.boss && rng.nextDouble() < Tuning.roomClearSoulChance) {
@@ -1000,6 +1039,7 @@ class FloorRun implements EnemyWorld {
         souls.heal(1);
     }
     a.rewardTaken = reward;
+    sounds.add(Sfx.ignite);
     return true;
   }
 
@@ -1008,6 +1048,7 @@ class FloorRun implements EnemyWorld {
     if (a == null || !a.canChooseTrait || !a.offeredTraits.contains(t)) return false;
     a.traitChosen = t;
     traits.add(t);
+    sounds.add(Sfx.altarChime);
     return true;
   }
 
@@ -1019,6 +1060,7 @@ class FloorRun implements EnemyWorld {
     a.ashOffered += n;
     ashCarried = 0;
     onAshOffered?.call(n);
+    sounds.add(Sfx.ignite);
     return n;
   }
 

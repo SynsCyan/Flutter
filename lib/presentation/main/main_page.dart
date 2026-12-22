@@ -7,9 +7,12 @@
 // - 철문: 한 번 누르면 살짝 열리고, 한 번 더(또는 카드 버튼) 누르면 활짝 열리며 1층으로 들어가요.
 // - 모닥불을 누르면 불티가 날려요.
 // - 왼쪽 위 집 → 인트로, 오른쪽 위: 영혼 구슬 수 · 소리 켜기/끄기 · 설정
+// - 소리(12/22): 로비 곡(Campfire Mystery 2곡 중 무작위)이 깔리고, 누를 때 딸깍, 철문이 열릴 때 철문 소리. 소리 버튼은 게임 전체 소리를 꺼요.
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../application/audio/sound_player.dart';
+import '../../domain/audio/sound.dart';
 import '../../infrastructure/lobby/lobby_art.dart';
 import '../app_routes.dart';
 import 'lobby_hotspots.dart';
@@ -31,13 +34,14 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   String? _toast;
   double _toastLeft = 0;
 
-  /// 소리 켜기/끄기(소리는 아직 없어요. 버튼 모양만 바뀌어요)
-  bool _muted = false;
+  /// 소리 켜기/끄기: 게임 전체 소리를 함께 꺼요.
+  bool get _muted => Sounds.current.muted;
 
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
+    Sounds.current.loop(Bgm.lobby);
     if (_art == null) {
       LobbyArt.load().then((art) {
         if (mounted && art != null) setState(() => _art = art);
@@ -66,6 +70,7 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   Future<void> _enterCrypt() async {
     await Navigator.of(context).pushNamed(AppRoutes.game);
     if (!mounted) return;
+    Sounds.current.loop(Bgm.lobby); // 게임에서 돌아오면 다시 로비 곡
     setState(_scene.reset); // 게임에서 돌아오면 문을 다시 닫아 둬요.
   }
 
@@ -94,6 +99,7 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
     final id = _scene.selectedId;
     if (id == null) return;
     if (id == 'gate') {
+      Sounds.current.play(Sfx.gate);
       _scene.start();
     } else if (id == 'raven') {
       _openShop();
@@ -104,17 +110,21 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
 
   void _onTap(Offset local, Size size) {
     if (_scene.busy) return; // 문이 열리는 중이면 기다려요.
+    Sounds.current.loop(Bgm.lobby); // 웹은 화면을 한 번 눌러야 소리가 나요.
     final p = LobbyLayout(size).toArt(local);
     if (lobbyHomeButton.inflate(6).contains(p)) {
+      Sounds.current.play(Sfx.uiClick);
       Navigator.of(context).pushReplacementNamed(AppRoutes.intro);
       return;
     }
     if (lobbySettingButton.inflate(4).contains(p)) {
+      Sounds.current.play(Sfx.uiClick);
       Navigator.of(context).pushNamed(AppRoutes.setting);
       return;
     }
     if (lobbySoundButton.inflate(3).contains(p)) {
-      _muted = !_muted;
+      Sounds.current.muted = !_muted;
+      if (!_muted) Sounds.current.play(Sfx.uiClick);
       return;
     }
     final art = _art;
@@ -123,16 +133,20 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
       case null:
         _scene.clear();
       case 'fire':
+        Sounds.current.play(Sfx.ignite);
         _scene.flare();
       case 'gate':
+        Sounds.current.play(Sfx.gate);
         _scene.tapGate();
       case 'raven':
+        Sounds.current.play(Sfx.uiClick);
         if (_scene.selectedId == 'raven') {
           _scene.clear();
         } else {
           _scene.select('raven');
         }
       default:
+        Sounds.current.play(Sfx.uiClick);
         if (_scene.selectedId == hit) {
           _confirmHero(hit);
         } else {

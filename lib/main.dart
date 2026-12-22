@@ -3,6 +3,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'application/audio/sound_player.dart';
+import 'infrastructure/audio/flame_sound_player.dart';
 import 'presentation/app_routes.dart';
 
 void main() {
@@ -12,6 +14,10 @@ void main() {
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,
   ]);
+  // 소리(12/21): 진짜 재생기를 끼우고 파일을 미리 읽어 둬요. 테스트에서는 소리 없는 재생기가 그대로 쓰여요.
+  final sound = FlameSoundPlayer();
+  Sounds.current = sound;
+  sound.preload();
   runApp(const WickApp());
 }
 
