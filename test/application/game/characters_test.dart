@@ -58,4 +58,14 @@ void main() {
     expect(run.guardReady, isFalse);
     expect(run.souls.current, run.souls.max);
   });
+
+  test('활은 화살을 쏘고 사거리는 4칸이에요', () {
+    final run = FloorRun.start(seed: 3, character: Character.cat);
+    run.player.weapon = Weapon.bow;
+    run.enemies.add(Enemy(EnemyKind.sootRat, run.player.pos + const Vec(40, 0)));
+    run.update(1 / 60, GameInput()..attackHeld = true);
+    expect(run.projectiles, isNotEmpty);
+    expect(run.projectiles.first.arrow, isTrue);
+    expect(run.projectiles.first.travelLeft, lessThanOrEqualTo(4 * tileSize));
+  });
 }

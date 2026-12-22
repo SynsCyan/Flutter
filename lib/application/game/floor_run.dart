@@ -66,7 +66,10 @@ class Projectile {
   double travelLeft;
   final double damage;
 
-  Projectile(this.pos, this.velocity, this.travelLeft, this.damage);
+  /// 활 화살이면 true(불꽃 대신 화살 그림으로 그려요, 12/23)
+  final bool arrow;
+
+  Projectile(this.pos, this.velocity, this.travelLeft, this.damage, {this.arrow = false});
 }
 
 class Puddle {
@@ -837,7 +840,7 @@ class FloorRun implements EnemyWorld {
       if (w == Weapon.staff && !lantern.spendForFlame()) return;
       p.swingTimer = 0.15;
       sounds.add(w == Weapon.staff ? Sfx.lanternThrow : Sfx.swing);
-      _shoot(w.reachTiles, attackDamage);
+      _shoot(w.reachTiles, attackDamage, arrow: w == Weapon.bow);
       return;
     }
     p.swingTimer = 0.15;
@@ -873,9 +876,9 @@ class FloorRun implements EnemyWorld {
     flameCooldown = Tuning.flameCooldownSeconds;
   }
 
-  void _shoot(double rangeTiles, double damage) {
+  void _shoot(double rangeTiles, double damage, {bool arrow = false}) {
     final v = player.facing * (Tuning.flameSpeedTilesPerSecond * tileSize);
-    projectiles.add(Projectile(player.pos, v, rangeTiles * tileSize, damage));
+    projectiles.add(Projectile(player.pos, v, rangeTiles * tileSize, damage, arrow: arrow));
   }
 
   void _damageEnemy(Enemy e, double base, double knockback) {

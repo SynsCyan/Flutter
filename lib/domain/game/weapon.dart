@@ -16,7 +16,8 @@ enum Weapon {
   whip('채찍', Hand.one, 0.7, 1.0, reachTiles: 2.0, arcDegrees: 120, knockback: 3),
   scythe('낫', Hand.one, 1.0, 1.4, reachTiles: 1.2, arcDegrees: 360, knockback: 4),
   twoHandSword('양손검', Hand.two, 1.5, 1.4, reachTiles: 2.0, arcDegrees: 220, knockback: 12),
-  bow('활', Hand.two, 0.7, 1.0, reachTiles: 6.0, arcDegrees: 0, knockback: 2),
+  // 12/23 시안님 "사거리는 좀 줄이자": 6칸 → 4칸
+  bow('활', Hand.two, 0.7, 1.0, reachTiles: 4.0, arcDegrees: 0, knockback: 2),
   staff('스태프', Hand.two, 0.7, 1.0, reachTiles: 6.0, arcDegrees: 0, knockback: 2),
   greatAxe('큰 도끼', Hand.two, 1.5, 1.4, reachTiles: 1.8, arcDegrees: 160, knockback: 12),
   spear('창', Hand.two, 1.0, 1.0, reachTiles: 2.0, arcDegrees: 30, knockback: 6);
