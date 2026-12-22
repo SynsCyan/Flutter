@@ -16,7 +16,9 @@ import '../../domain/game/floor_map.dart';
 import '../../domain/game/room_layout.dart';
 import '../../domain/game/special_rooms.dart';
 import '../../domain/game/tuning.dart';
+import '../../domain/game/weapon.dart';
 import '../../infrastructure/game/wick_sprites.dart';
+import 'hero_layers.dart';
 import 'palette.dart';
 
 class WorldPainter {
@@ -495,7 +497,7 @@ class WorldPainter {
       canvas.drawRect(
           Rect.fromCenter(center: _o(p + const Vec(0, 3)), width: 14, height: 8), Paint()..color = WickColors.pedestal);
     }
-    if (w != null && _spr(canvas, w.isTwoHanded ? 'weapon_two' : 'weapon_one', _o(p - const Vec(0, 9)))) {
+    if (w != null && _spr(canvas, HeroLayers.iconFor(w) ?? (w.isTwoHanded ? 'weapon_two' : 'weapon_one'), _o(p - const Vec(0, 9)))) {
       _text(canvas, w.koreanName, _o(p + const Vec(0, 13)), 6, WickColors.text, center: true);
     } else if (w != null) {
       final len = w.isTwoHanded ? 14.0 : 9.0;
@@ -702,10 +704,15 @@ class WorldPainter {
     final d = _dirName(p.facing);
     String name;
     final feet = _o(p.pos) + const Offset(0, Player.radius + 2);
+    // 12/22: 맨손 루멘 + 무기 겹쳐 그리기. 새 그림이 있으면 이쪽으로 그려요.
+    if (HeroLayers.draw(canvas, run, feet, d, moving && (_walkClock * 6).floor().isOdd, t)) {
+      if (p.isPickingUp) _pickupItem(canvas, p.pickupShow, feet - const Offset(0, 24), t, run.lastRelic?.name, p.weapon);
+      return true;
+    }
     if (p.isPickingUp) {
       // 아이템을 머리 위로 들어요(첫 테스트 후기 12/19).
       if (!_spr(canvas, 'hero_pickup', feet, bottom: true)) return false;
-      _pickupItem(canvas, p.pickupShow, feet - const Offset(0, 22), t, run.lastRelic?.name, p.weapon.isTwoHanded);
+      _pickupItem(canvas, p.pickupShow, feet - const Offset(0, 22), t, run.lastRelic?.name, p.weapon);
       return true;
     }
     if (p.isSidestepping) {
@@ -727,7 +734,7 @@ class WorldPainter {
 
   /// 머리 위로 든 물건. 반짝이는 빛 위에 물건 모양을 작게 그려요.
   static void _pickupItem(Canvas canvas, PickupShow? what, Offset at, double t,
-      [String? relic, bool weaponTwo = false]) {
+      [String? relic, Weapon? weapon]) {
     final glow = 0.35 + 0.15 * math.sin(t * 10);
     canvas.drawCircle(at, 7, Paint()..color = WickColors.lanternGlow.withValues(alpha: glow));
     switch (what) {
@@ -751,7 +758,9 @@ class WorldPainter {
               ..strokeWidth = 1);
         return;
       case PickupShow.weapon:
-        if (_spr(canvas, weaponTwo ? 'weapon_two' : 'weapon_one', at)) return;
+        final icon = weapon == null ? null : HeroLayers.iconFor(weapon);
+        if (icon != null && _spr(canvas, icon, at)) return;
+        if (_spr(canvas, (weapon?.isTwoHanded ?? false) ? 'weapon_two' : 'weapon_one', at)) return;
         canvas.drawRect(Rect.fromCenter(center: at, width: 2, height: 9), Paint()..color = const Color(0xFFD8DCE6));
         canvas.drawRect(Rect.fromCenter(center: at + const Offset(0, 3), width: 6, height: 2),
             Paint()..color = const Color(0xFF8A5A2B));

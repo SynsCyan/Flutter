@@ -38,6 +38,13 @@ class WickSprites {
     'hero_left_1', 'hero_right_1', 'hero_pickup', // 옆걸음 둘째 칸·아이템 드는 포즈(12/19, tool/art/extra_frames.py)
     'hero_dash_left', 'hero_dash_right', 'hero_hurt',
     'hero_attack_down', 'hero_attack_up', 'hero_attack_left', 'hero_attack_right',
+    // 12/22 잼민이 새 캐릭터 자세 시트(맨손, 무기는 따로 겹쳐요). tool/art/char_layers.py
+    for (final pose in ['one', 'two', 'bow', 'staff', 'scythe', 'spear']) 'layer_lumen_$pose',
+    for (final w in [
+      'sword', 'dagger', 'whip', 'hammer', 'greatsword', 'axe', 'bow', 'scythe', 'spear', 'staff', 'lantern', 'torch',
+      'arrow', //
+    ])
+      'wpn_$w',
     // 적
     for (final who in ['rat', 'ratking'])
       for (final d in ['down', 'up', 'left', 'right'])
