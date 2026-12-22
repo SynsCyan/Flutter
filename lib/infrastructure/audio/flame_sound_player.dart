@@ -2,6 +2,8 @@
 // 효과음은 FlameAudio.play, 배경음은 FlameAudio.bgm(반복)을 써요. 파일은 assets/audio/에 있어요.
 // 12/22: 효과음·배경음 모두 파일이 여러 개면 그중 하나를 무작위로 골라요.
 // 배경음은 곡이 커서 미리 읽지 않고, 그 장면에 들어갈 때 읽어요.
+// 12/22 시안님 "소리는 반응이 늦는다": 효과음을 낼 때마다 재생기를 새로 만들어서 늦었어요.
+// 이제 효과음 파일마다 재생기 묶음(AudioPool)을 미리 만들어 두고 바로 틀어요.
 import 'dart:math';
 
 import 'package:flame_audio/flame_audio.dart';
@@ -17,6 +19,7 @@ class FlameSoundPlayer implements SoundPlayer {
 
   final Random _rng;
   bool _muted = false;
+  final Map<String, AudioPool> _pools = {};
   Bgm? _wanted;
   Bgm? _playing;
   bool _ready = false;
@@ -26,6 +29,15 @@ class FlameSoundPlayer implements SoundPlayer {
     try {
       FlameAudio.bgm.initialize();
       await FlameAudio.audioCache.loadAll([for (final s in Sfx.values) ...s.paths]);
+      for (final s in Sfx.values) {
+        // 자주 나는 소리(휘두르기·맞히기·발소리)는 겹쳐 날 수 있게 재생기를 더 둬요.
+        final busy = s == Sfx.swing || s == Sfx.hit || s == Sfx.dodge || s == Sfx.uiClick;
+        for (final path in s.paths) {
+          try {
+            _pools[path] = await FlameAudio.createPool(path, minPlayers: busy ? 2 : 1, maxPlayers: busy ? 4 : 2);
+          } catch (_) {}
+        }
+      }
     } catch (_) {
       // 소리를 못 읽어도 게임은 그대로 해요.
     }
@@ -38,8 +50,14 @@ class FlameSoundPlayer implements SoundPlayer {
   @override
   void play(Sfx sfx, {double volume = 1}) {
     if (_muted || !_ready) return;
-    FlameAudio.play(_pick(sfx.paths), volume: (sfxVolume * volume).clamp(0.0, 1.0))
-        .catchError((_) => AudioPlayer());
+    final path = _pick(sfx.paths);
+    final v = (sfxVolume * volume).clamp(0.0, 1.0);
+    final pool = _pools[path];
+    if (pool != null) {
+      pool.start(volume: v).catchError((_) => () async {});
+    } else {
+      FlameAudio.play(path, volume: v).catchError((_) => AudioPlayer());
+    }
   }
 
   @override
