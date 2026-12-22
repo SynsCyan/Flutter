@@ -7,7 +7,7 @@
 // - 철문: 한 번 누르면 살짝 열리고, 한 번 더(또는 카드 버튼) 누르면 활짝 열리며 1층으로 들어가요.
 // - 모닥불을 누르면 불티가 날려요.
 // - 왼쪽 위 집 → 인트로, 오른쪽 위: 영혼 구슬 수 · 소리 켜기/끄기 · 설정
-// - 소리(12/21): 밤바람이 깔리고, 누를 때 딸깍, 철문이 열릴 때 철문 소리. 소리 버튼은 게임 전체 소리를 꺼요.
+// - 소리(12/22): 로비 곡(Campfire Mystery 2곡 중 무작위)이 깔리고, 누를 때 딸깍, 철문이 열릴 때 철문 소리. 소리 버튼은 게임 전체 소리를 꺼요.
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,7 +41,7 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
-    Sounds.current.loop(Bgm.wind);
+    Sounds.current.loop(Bgm.lobby);
     if (_art == null) {
       LobbyArt.load().then((art) {
         if (mounted && art != null) setState(() => _art = art);
@@ -70,7 +70,7 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   Future<void> _enterCrypt() async {
     await Navigator.of(context).pushNamed(AppRoutes.game);
     if (!mounted) return;
-    Sounds.current.loop(Bgm.wind); // 게임에서 돌아오면 다시 밤바람
+    Sounds.current.loop(Bgm.lobby); // 게임에서 돌아오면 다시 로비 곡
     setState(_scene.reset); // 게임에서 돌아오면 문을 다시 닫아 둬요.
   }
 
@@ -110,7 +110,7 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
 
   void _onTap(Offset local, Size size) {
     if (_scene.busy) return; // 문이 열리는 중이면 기다려요.
-    Sounds.current.loop(Bgm.wind); // 웹은 화면을 한 번 눌러야 소리가 나요.
+    Sounds.current.loop(Bgm.lobby); // 웹은 화면을 한 번 눌러야 소리가 나요.
     final p = LobbyLayout(size).toArt(local);
     if (lobbyHomeButton.inflate(6).contains(p)) {
       Sounds.current.play(Sfx.uiClick);

@@ -6,7 +6,7 @@
 // - 버튼이 나온 뒤: 오른쪽 위 EN/KO를 누르면 제목 글자(WICK ↔ 심지)가 바뀌고, 다른 곳을 누르면 시작해요.
 //   Enter·Space = 건너뛰기/시작, L = 한/영
 // - 시작하면 철문이 열리며 화면이 문으로 다가가고, 바둑판 무늬로 검게 덮인 뒤 메인 화면(로비)으로 가요.
-// 소리(12/21): 잼민이 HTML의 소리를 옮겨 밤바람이 깔리고, 1.65초 불붙는 소리, 2.6초 배경이 걷히는 소리,
+// 소리(12/22): 오프닝 곡(The Lantern's Lullaby 2곡 중 무작위)이 깔리고, 1.65초 심지에 불붙을 때 랜턴 딸깍,
 // EN/KO 누르면 딸깍, 시작하면 철문 소리가 나요.
 import 'dart:ui' as ui;
 
@@ -52,7 +52,7 @@ class _IntroScreenState extends State<IntroScreen> with SingleTickerProviderStat
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
-    Sounds.current.loop(Bgm.wind);
+    Sounds.current.loop(Bgm.title);
     if (_image == null) {
       IntroArt.load().then((img) {
         if (mounted && img != null) setState(() => _image = img);
@@ -81,8 +81,7 @@ class _IntroScreenState extends State<IntroScreen> with SingleTickerProviderStat
       Sounds.current.play(Sfx.ignite);
     }
     if (!_revealed && _elapsed >= IntroTitleTimes.revealStart) {
-      _revealed = true;
-      Sounds.current.play(Sfx.revealSwell);
+      _revealed = true; // 배경이 걷힐 때는 오프닝 곡이 이미 흘러서 따로 소리를 내지 않아요(12/22)
     }
     _redrawLayer();
     if (!_left && _phase == IntroPhase.opening && _gate >= IntroTimeline.end) {
@@ -125,7 +124,7 @@ class _IntroScreenState extends State<IntroScreen> with SingleTickerProviderStat
   }
 
   void _onTap(Offset local, Size size) {
-    Sounds.current.loop(Bgm.wind); // 웹은 화면을 한 번 눌러야 소리가 나요. 누를 때 다시 틀어 봐요.
+    Sounds.current.loop(Bgm.title); // 웹은 화면을 한 번 눌러야 소리가 나요. 누를 때 다시 틀어 봐요.
     if (_phase == IntroPhase.intro) {
       setState(_skip);
       return;

@@ -1,0 +1,33 @@
+# 소리 출처
+
+- 효과음: Kenney (www.kenney.nl) Impact Sounds 1.0, Interface Sounds 1.0, RPG Audio, 모두 CC0(크레딧 필수 아님). tool/audio/import_audio.py로 잘라 크기를 맞췄어요.
+- 배경음: 시안님이 Suno 유료(Pro) 구독으로 만든 곡이에요. 유료 구독으로 받은 곡은 상업용으로 쓸 수 있어요.
+
+- `bgm_title_0.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 lullaby_a.mp3 · 122초
+- `bgm_title_1.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 lullaby_b.mp3 · 181초
+- `bgm_lobby_0.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 campfire_a.mp3 · 156초
+- `bgm_lobby_1.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 campfire_b.mp3 · 149초
+- `bgm_dungeon_0.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 drones_a.mp3 · 201초
+- `bgm_dungeon_1.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 drones_b.mp3 · 195초
+- `bgm_dungeon_2.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 silence_a.mp3 · 215초
+- `bgm_dungeon_3.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 silence_b.mp3 · 197초
+- `bgm_boss_0.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 anvil_a.mp3 · 114초
+- `bgm_boss_1.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 anvil_b.mp3 · 115초
+- `ui_click_0..1`: Kenney CC0 · iface/click_001, iface/click_002
+- `ignite_0..0`: Kenney CC0 · rpg/metalClick
+- `gate_0..0`: Kenney CC0 · rpg/metalLatch, rpg/creak1
+- `swing_0..1`: Kenney CC0 · rpg/knifeSlice, rpg/knifeSlice2
+- `swing_heavy_0..0`: Kenney CC0 · rpg/chop
+- `hit_0..4`: Kenney CC0 · impact/impactPunch_medium_000, impact/impactPunch_medium_001, impact/impactPunch_medium_002, impact/impactPunch_medium_003, impact/impactPunch_medium_004
+- `enemy_die_0..2`: Kenney CC0 · impact/impactSoft_heavy_000, impact/impactSoft_heavy_001, impact/impactSoft_heavy_002
+- `player_hurt_0..2`: Kenney CC0 · impact/impactPunch_heavy_000, impact/impactPunch_heavy_001, impact/impactPunch_heavy_002
+- `dodge_0..3`: Kenney CC0 · rpg/footstep00, rpg/footstep01, rpg/footstep02, rpg/footstep03
+- `pickup_0..1`: Kenney CC0 · rpg/handleCoins, rpg/handleCoins2
+- `oil_pickup_0..2`: Kenney CC0 · impact/impactGlass_light_000, impact/impactGlass_light_001, impact/impactGlass_light_002
+- `lantern_throw_0..3`: Kenney CC0 · rpg/cloth1, rpg/cloth2, rpg/cloth3, rpg/cloth4
+- `fire_hit_0..2`: Kenney CC0 · impact/impactSoft_medium_000, impact/impactSoft_medium_001, impact/impactSoft_medium_002
+- `doors_open_0..1`: Kenney CC0 · rpg/doorOpen_1, rpg/doorOpen_2
+- `stairs_open_0..0`: Kenney CC0 · impact/impactBell_heavy_000
+- `altar_chime_0..1`: Kenney CC0 · iface/glass_001, iface/glass_002
+- `boss_roar_0..0`: Kenney CC0 · impact/impactBell_heavy_003
+- `fear_tick_0..0`: Kenney CC0 · impact/impactSoft_heavy_004

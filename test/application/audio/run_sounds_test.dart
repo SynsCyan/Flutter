@@ -1,4 +1,6 @@
 // 게임 규칙이 일이 생길 때 알맞은 소리를 쌓는지 봐요(12/21 소리 넣기).
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hello_world/application/audio/sound_player.dart';
 import 'package:hello_world/application/game/floor_run.dart';
@@ -76,8 +78,23 @@ void main() {
     p.play(Sfx.hit);
     p.muted = true;
     p.play(Sfx.swing);
-    p.loop(Bgm.wind);
+    p.loop(Bgm.title);
     expect(p.played, [Sfx.hit]);
-    expect(p.current, Bgm.wind);
+    expect(p.current, Bgm.title);
+  });
+
+  test('효과음·배경음 파일이 모두 있어요(장면마다 여러 곡)', () {
+    for (final s in Sfx.values) {
+      for (final p in s.paths) {
+        expect(File('assets/audio/$p').existsSync(), isTrue, reason: p);
+      }
+    }
+    for (final b in Bgm.values) {
+      expect(b.variants, greaterThanOrEqualTo(2), reason: '$b');
+      for (final p in b.paths) {
+        expect(File('assets/audio/$p').existsSync(), isTrue, reason: p);
+      }
+    }
+    expect(Bgm.dungeon.variants, 4);
   });
 }
