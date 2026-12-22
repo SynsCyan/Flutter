@@ -361,10 +361,13 @@ class WorldPainter {
         case Dir.down:
           deco('door_down_$st', cx, h - t);
         case Dir.left:
-          // 옆문 폭 16(12/21): 안쪽 벽 끝에 맞춰 바깥쪽으로 그려요.
-          _at(canvas, 'door_left_$st', t - (WickSprites.current?['door_left_$st']?.width ?? 16), cy - 24);
+          // 옆문(12/22 시안님): 위 문을 돌린 그림이라 벽을 따라 26픽셀, 벽 바깥 끝까지 28픽셀이에요.
+          // 안쪽 벽 끝에 맞춰 바깥쪽으로 그려요.
+          final img = WickSprites.current?['door_left_$st'];
+          _at(canvas, 'door_left_$st', t - (img?.width ?? 28), cy - (img?.height ?? 26) / 2);
         case Dir.right:
-          _at(canvas, 'door_right_$st', w - t, cy - 24);
+          final img = WickSprites.current?['door_right_$st'];
+          _at(canvas, 'door_right_$st', w - t, cy - (img?.height ?? 26) / 2);
       }
     }
     _stairsDoor(canvas, run, run.elapsed);
