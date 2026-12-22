@@ -3,7 +3,8 @@
 // 잼민이 최종 인트로(wick_intro_최종_사운드포함.html, 12/20 밤)의 render()를 옮겼어요. 그림 좌표는 1280x720이에요.
 // 1) 글자 지운 배경 + 들고 있는 등불이 숨 쉬듯 빛나요(막이 걷히기 시작하면)
 //    그 위에 320x180 제목 판(intro_title_layer.dart)을 4배로 늘려 덮어요(문 쪽으로 다가가도 판은 그대로)
-// 2) 시작하면: 철문 안에 빛이 새고 쇠창살이 갈라지며, 화면이 문 쪽으로 다가가요
+// 2) 시작하면: 철문 두 짝(배경에서 잘라 낸 진짜 그림)이 안쪽으로 열리고 문 너머는 깜깜해요.
+//    화면이 문 쪽으로 다가가며 둘레가 어두워져요(12/22 잼민이 문 수정판).
 // 3) 마지막에 바둑판 무늬로 검게 덮여요
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -31,7 +32,14 @@ class IntroLayout {
 }
 
 class IntroPainter extends CustomPainter {
-  IntroPainter({required this.t, required this.progress, required this.image, this.layer, this.lanternOn = true});
+  IntroPainter(
+      {required this.t,
+      required this.progress,
+      required this.image,
+      this.layer,
+      this.lanternOn = true,
+      this.gateLeft,
+      this.gateRight});
 
   /// 화면이 열린 뒤 흐른 시간(빛이 숨 쉬는 데 써요)
   final double t;
@@ -46,12 +54,16 @@ class IntroPainter extends CustomPainter {
   /// 등불 빛(막이 걷히기 시작한 뒤부터 켜요)
   final bool lanternOn;
 
+  /// 철문 왼쪽·오른쪽 짝. 없으면 문 자리가 검게만 열려요.
+  final ui.Image? gateLeft;
+  final ui.Image? gateRight;
+
   static final Paint _pix = Paint()
     ..filterQuality = FilterQuality.none
     ..isAntiAlias = false;
 
   // 철문 아치 자리(1280x720 기준)
-  static const double _left = 750, _right = 930, _mid = 840, _springY = 262, _peakY = 170, _botY = 452;
+  static const double _left = 755, _right = 937, _mid = 845, _springY = 262, _peakY = 170, _botY = 499;
   static const _bayer = [
     [0, 8, 2, 10],
     [12, 4, 14, 6],
@@ -81,7 +93,7 @@ class IntroPainter extends CustomPainter {
           const Rect.fromLTWH(0, 0, artW, artH), _pix);
     }
     if (lanternOn) _glows(canvas);
-    if (open > 0) _gateLight(canvas, open);
+    if (open > 0) _gate(canvas, open);
     canvas.restore();
     final lay = layer;
     if (lay != null) {
@@ -115,9 +127,17 @@ class IntroPainter extends CustomPainter {
           ]).createShader(Rect.fromCircle(center: at, radius: r)));
   }
 
-  void _gateLight(Canvas c, double open) {
+  /// 철문 두 짝이 바깥 경첩을 축으로 안쪽(깜깜한 지하)으로 열려요. 빛은 새지 않아요.
+  void _gate(Canvas c, double open) {
     const rx = (_right - _left) / 2;
     const ry = _springY - _peakY;
+    const gateH = _botY - _peakY;
+    final ease = open < 0.5 ? 2 * open * open : 1 - math.pow(-2 * open + 2, 2) / 2;
+    final angle = ease * 1.26; // 최대 약 72도
+    final cosA = math.max(0.08, math.cos(angle));
+    final sinA = math.sin(angle);
+    const voidColor = Color(0xFF05040A);
+
     final arch = Path()
       ..moveTo(_left, _botY)
       ..lineTo(_left, _springY)
@@ -127,25 +147,72 @@ class IntroPainter extends CustomPainter {
       ..close();
     c.save();
     c.clipPath(arch);
-    final reveal = math.min(1.0, open * 1.15);
-    c.drawRect(const Rect.fromLTRB(_left, _peakY, _right, _botY),
-        Paint()..color = Color.fromRGBO(5, 5, 13, 0.4 + reveal * 0.45));
-    final gap = rx * 1.9 * reveal;
-    c.drawRect(Rect.fromLTWH(_mid - gap / 2, _peakY + 18, gap, _botY - _peakY),
-        Paint()..color = Color.fromRGBO(255, 200, 95, reveal * 0.55));
-    c.drawRect(Rect.fromLTWH(_mid - gap * 0.34, _peakY + 34, gap * 0.68, _botY - _peakY),
-        Paint()..color = Color.fromRGBO(255, 246, 210, reveal * 0.85));
-    // 갈라지는 쇠창살
-    final cosA = math.cos(open * 1.25);
-    final bar = Paint()..color = const Color(0xFF1A1C33);
-    for (final side in const [-1, 1]) {
-      final hinge = side == -1 ? _left : _right;
-      for (var i = 0; i < 5; i++) {
-        final x = hinge - side * ((i / 4) * (rx - 6) * cosA);
-        c.drawRect(Rect.fromLTWH((x - 4).roundToDouble(), _peakY + 14, 8, _botY - _peakY), bar);
+    c.drawRect(const Rect.fromLTRB(_left, _peakY, _right, _botY), Paint()..color = voidColor);
+
+    final left = gateLeft, right = gateRight;
+    if (left != null && right != null) {
+      const step = 2.0; // 2픽셀 띠로 잘라 그려서 도트 느낌을 살려요
+      final maxDark = 0.72 * ease;
+      final persp = 0.14 * sinA;
+      void strip(ui.Image leaf, double sx, double w, double dx, double depth) {
+        final dw = math.max(1.0, (w * cosA).ceilToDouble() + 1);
+        final dh = (gateH * (1 - depth * persp)).roundToDouble();
+        final dy = (_peakY + (gateH - dh) * 0.52).roundToDouble();
+        final dst = Rect.fromLTWH(dx, dy, dw, dh);
+        c.drawImageRect(leaf, Rect.fromLTWH(sx, 0, w, gateH), dst, _pix);
+        final dark = depth * maxDark;
+        if (dark > 0.02) c.drawRect(dst, Paint()..color = voidColor.withValues(alpha: dark));
+      }
+
+      final lw = left.width.toDouble();
+      for (var sx = 0.0; sx < lw; sx += step) {
+        final w = math.min(step, lw - sx);
+        strip(left, sx, w, (_left + sx * cosA).roundToDouble(), sx / lw);
+      }
+      final rw = right.width.toDouble();
+      for (var sx = 0.0; sx < rw; sx += step) {
+        final w = math.min(step, rw - sx);
+        strip(right, sx, w, (_right - (rw - sx) * cosA).roundToDouble(), (rw - sx) / rw);
       }
     }
+
+    // 아치 안쪽 둘레를 어둡게
+    c.drawRect(
+        const Rect.fromLTRB(_left, _peakY, _right, _botY),
+        Paint()
+          ..shader = ui.Gradient.radial(
+            const Offset(_mid, _peakY + gateH * 0.48),
+            math.max(rx, gateH) * 0.85,
+            [
+              voidColor.withValues(alpha: 0.18 * ease),
+              voidColor.withValues(alpha: 0.45 + 0.25 * ease),
+              voidColor.withValues(alpha: 0.92),
+            ],
+            const [0, 0.65, 1],
+            TileMode.clamp,
+            null,
+            const Offset(_mid, _peakY + gateH * 0.45),
+            math.min(rx, gateH) * 0.15,
+          ));
     c.restore();
+
+    // 문 안으로 들어가며 화면 전체가 살짝 어두워져요
+    c.drawRect(
+        const Rect.fromLTWH(0, 0, artW, artH),
+        Paint()
+          ..shader = ui.Gradient.radial(
+            const Offset(artW / 2, artH / 2),
+            artW * 0.72,
+            [
+              voidColor.withValues(alpha: 0.10 + 0.22 * ease),
+              voidColor.withValues(alpha: 0.28 + 0.48 * ease),
+            ],
+            const [0, 1],
+            TileMode.clamp,
+            null,
+            const Offset(_mid, _peakY + gateH * 0.48),
+            80 * (1 - ease * 0.35),
+          ));
   }
 
   void _dither(Canvas c, double p) {
@@ -162,5 +229,9 @@ class IntroPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(IntroPainter old) =>
-      old.t != t || old.progress != progress || old.image != image || old.layer != layer;
+      old.t != t ||
+      old.progress != progress ||
+      old.image != image ||
+      old.layer != layer ||
+      old.gateLeft != gateLeft;
 }
