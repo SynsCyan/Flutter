@@ -57,10 +57,12 @@ class HeroLayers {
     var d = dir;
     var showWeapon = true;
     if (p.isPickingUp) {
-      // 줍는 자세(위쪽 줄 마지막 칸). 든 물건은 머리 위에 따로 그려요.
+      // 줍는 동안엔 앞을 보고 서서 든 물건을 머리 위에 보여 줘요(물건은 world_painter가 그려요).
+      // 12/22 시안님 "아이템 획득할 때 캐릭터가 다른 게 나온다": 시트의 줍기 칸(위쪽 줄 마지막)은
+      // 뒤돌아 무릎 꿇은 모습이라, 머리 위 물건과 같이 보면 다른 캐릭터처럼 보였어요.
       pose = 'one';
-      d = 'up';
-      frame = 'extra';
+      d = 'down';
+      frame = '0';
       showWeapon = false;
     } else if (p.isSidestepping) {
       frame = 'dodge';
