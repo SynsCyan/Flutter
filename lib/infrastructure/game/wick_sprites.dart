@@ -7,6 +7,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart' show rootBundle;
 
+import 'layer_data.dart';
+
 class WickSprites {
   WickSprites._(this._images);
 
@@ -39,7 +41,8 @@ class WickSprites {
     'hero_dash_left', 'hero_dash_right', 'hero_hurt',
     'hero_attack_down', 'hero_attack_up', 'hero_attack_left', 'hero_attack_right',
     // 12/22 잼민이 새 캐릭터 자세 시트(맨손, 무기는 따로 겹쳐요). tool/art/char_layers.py
-    for (final pose in ['one', 'two', 'bow', 'staff', 'scythe', 'spear']) 'layer_lumen_$pose',
+    for (final who in layerChars)
+      for (final pose in layerPoses) 'layer_${who}_$pose',
     for (final w in [
       'sword', 'dagger', 'whip', 'hammer', 'greatsword', 'axe', 'bow', 'scythe', 'spear', 'staff', 'lantern', 'torch',
       'arrow', //

@@ -189,6 +189,7 @@ class FloorRun implements EnemyWorld {
     final run = FloorRun._(character, map, Random(seed), onAshOffered);
     run.pedestalWeapon = character.weaponRoomOffer;
     run.player = Player(Vec.zero, character.startWeapon);
+    run.guardReady = character.blocksFirstHit;
     run._enterRoom(map.start, null);
     return run;
   }
@@ -340,7 +341,7 @@ class FloorRun implements EnemyWorld {
       if (p.pickupTimer <= 0) p.pickupShow = null;
     } else if (p.isSidestepping) {
       p.sidestepTimer -= dt;
-      final speed = Tuning.sidestepTiles * tileSize / Tuning.sidestepSeconds;
+      final speed = character.dodgeTiles * tileSize / Tuning.sidestepSeconds;
       delta = p.sidestepDir * (speed * dt);
     } else {
       var m = input.move;
@@ -832,7 +833,10 @@ class FloorRun implements EnemyWorld {
     _aim();
     final w = p.weapon;
     if (w.arcDegrees <= 0) {
-      // 활·스태프: 멀리 쏘는 공격 (테스트 버전에는 아직 안 나와요)
+      // 활·스태프: 멀리 쏘는 공격. 스태프(랜턴 지팡이)는 한 발에 기름 1이 들어요(기획서).
+      if (w == Weapon.staff && !lantern.spendForFlame()) return;
+      p.swingTimer = 0.15;
+      sounds.add(w == Weapon.staff ? Sfx.lanternThrow : Sfx.swing);
       _shoot(w.reachTiles, attackDamage);
       return;
     }
@@ -933,8 +937,18 @@ class FloorRun implements EnemyWorld {
 
   // ───────────────────────── 맞기 ─────────────────────────
 
+  /// 곰: 이번 층에서 아직 첫 공격을 막지 않았는지
+  bool guardReady = false;
+
   void _hitPlayer(Vec from) {
     if (souls.isInvulnerable) return;
+    if (guardReady) {
+      guardReady = false;
+      texts.add(FloatingText('막았다!', player.pos - const Vec(0, 12)));
+      souls.grantInvulnerability(0.5);
+      sounds.add(Sfx.fireHit);
+      return;
+    }
     if (Luck.rollDodge(stats.luck, rng)) {
       texts.add(FloatingText('회피!', player.pos - const Vec(0, 12)));
       souls.grantInvulnerability(0.5);

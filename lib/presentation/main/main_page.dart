@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../application/audio/sound_player.dart';
 import '../../domain/audio/sound.dart';
+import '../../domain/game/character.dart';
 import '../../infrastructure/lobby/lobby_art.dart';
 import '../app_routes.dart';
 import 'lobby_hotspots.dart';
@@ -68,10 +69,18 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   }
 
   Future<void> _enterCrypt() async {
-    await Navigator.of(context).pushNamed(AppRoutes.game);
+    final hero = lobbySprite(_scene.confirmedId ?? 'retriever').character ?? Character.retriever;
+    await Navigator.of(context).pushNamed(AppRoutes.game, arguments: hero);
     if (!mounted) return;
     Sounds.current.loop(Bgm.lobby); // 게임에서 돌아오면 다시 로비 곡
     setState(_scene.reset); // 게임에서 돌아오면 문을 다시 닫아 둬요.
+  }
+
+  /// 받침이 있으면 '이', 없으면 '가'(루멘이·엠버가)
+  static String _subject(String word) {
+    final c = word.codeUnitAt(word.length - 1);
+    if (c < 0xAC00 || c > 0xD7A3) return '이';
+    return (c - 0xAC00) % 28 == 0 ? '가' : '이';
   }
 
   void _showToast(String text) {
@@ -87,11 +96,11 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   void _confirmHero(String id) {
     final sp = lobbySprite(id);
     if (!sp.playable) {
-      _showToast('${sp.label}(${sp.role})은 다음 업데이트에서 만나요. 데모는 루멘으로 해요.');
+      _showToast('${sp.label}(${sp.role})은 다음 업데이트에서 만나요.');
       return;
     }
     _scene.confirm(id);
-    _showToast('루멘이 등불을 들었어요. 가운데 철문을 눌러 지하묘지로 가요.');
+    _showToast('${sp.label}${_subject(sp.label)} 등불을 들었어요. 가운데 철문을 눌러 지하묘지로 가요.');
   }
 
   /// 카드 아래 큰 버튼
