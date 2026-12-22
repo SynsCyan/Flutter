@@ -13,6 +13,8 @@
 - `bgm_dungeon_3.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 silence_b.mp3 · 197초
 - `bgm_boss_0.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 anvil_a.mp3 · 114초
 - `bgm_boss_1.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 anvil_b.mp3 · 115초
+- `bgm_shop_0.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 curio_a.mp3 · 27초
+- `bgm_treasure_0.mp3`: Suno(시안님 Pro 구독으로 만듦) · 원본 whisper_a.mp3 · 55초
 - `ui_click_0..1`: Kenney CC0 · iface/click_001, iface/click_002
 - `ignite_0..0`: Kenney CC0 · rpg/metalClick
 - `gate_0..0`: Kenney CC0 · rpg/metalLatch, rpg/creak1

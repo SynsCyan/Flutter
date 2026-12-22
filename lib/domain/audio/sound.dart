@@ -38,7 +38,9 @@ enum Bgm {
   title('bgm_title', 2), // 오프닝: lullaby
   lobby('bgm_lobby', 2), // 로비: campfire
   dungeon('bgm_dungeon', 4), // 던전: deep 4곡
-  boss('bgm_boss', 2); // 보스방: iron anvil
+  boss('bgm_boss', 2), // 보스방: iron anvil
+  shop('bgm_shop', 1), // 올빼미 상점: candlelit crypt curiosities
+  treasure('bgm_treasure', 1); // 보물방: the vault's whisper
 
   const Bgm(this.file, this.variants);
   final String file;

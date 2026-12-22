@@ -11,6 +11,7 @@ import 'package:hello_world/domain/game/floor_map.dart';
 import 'package:hello_world/domain/game/geometry.dart';
 
 import '../game/floor_run_test.dart' show walkThroughDoor;
+import '../game/special_rooms_test.dart' show goToRoom;
 
 void main() {
   test('한손검 베기: 휘두르는 소리와 맞는 소리', () {
@@ -90,11 +91,19 @@ void main() {
       }
     }
     for (final b in Bgm.values) {
-      expect(b.variants, greaterThanOrEqualTo(2), reason: '$b');
+      expect(b.variants, greaterThanOrEqualTo(1), reason: '$b');
       for (final p in b.paths) {
         expect(File('assets/audio/$p').existsSync(), isTrue, reason: p);
       }
     }
     expect(Bgm.dungeon.variants, 4);
+  });
+
+  test('올빼미 상점·보물방에서는 그 방 곡이 나와요', () {
+    for (final (type, want) in [(RoomType.owlShop, Bgm.shop), (RoomType.treasure, Bgm.treasure)]) {
+      final run = FloorRun.start(seed: 5);
+      goToRoom(run, type);
+      expect(run.bgm, want, reason: '$type');
+    }
   });
 }

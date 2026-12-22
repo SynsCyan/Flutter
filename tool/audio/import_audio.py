@@ -1,11 +1,13 @@
 """시안님이 고른 소리를 게임 소리 파일로 바꿔요(12/22, 근로자가 만든 소리를 바꿈).
 
 usage: python3 -I import_audio.py BGM_DIR KENNEY_DIR OUT_DIR
-- BGM_DIR: Suno로 만든 배경음(mp3) 10개. 이름 앞부분으로 장면을 정해요.
+- BGM_DIR: Suno로 만든 배경음(mp3) 12개. 이름 앞부분으로 장면을 정해요.
     lullaby_* -> bgm_title_N   (오프닝)
     campfire_* -> bgm_lobby_N  (로비)
     drones_*, silence_* -> bgm_dungeon_N (던전)
     anvil_* -> bgm_boss_N      (보스방)
+    curio_* -> bgm_shop_N      (올빼미 상점, Candlelit Crypt Curiosities)
+    whisper_* -> bgm_treasure_N (보물방, The Vault's Whisper)
   앞뒤 무음을 자르고, 끝 3초를 처음 3초와 겹쳐 이어서 반복해도 끊기지 않게 해요.
 - KENNEY_DIR: Kenney CC0 묶음을 푼 폴더(impact/Audio, iface/Audio, rpg/Audio).
   효과음 하나에 여러 파일을 두면 게임이 그중 하나를 무작위로 틀어요(<이름>_N.mp3).
@@ -50,7 +52,7 @@ def trim(x, thresh_db=-50):
 
 # ───────── 배경음 ─────────
 SCENES = [("lullaby", "title"), ("campfire", "lobby"), ("drones", "dungeon"), ("silence", "dungeon"),
-          ("anvil", "boss")]
+          ("anvil", "boss"), ("curio", "shop"), ("whisper", "treasure")]
 count = {}
 credits = []
 for prefix, scene in SCENES:

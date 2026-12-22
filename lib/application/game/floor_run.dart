@@ -132,7 +132,12 @@ class FloorRun implements EnemyWorld {
   final List<Sfx> sounds = [];
 
   /// 지금 깔려야 할 배경음: 보스가 살아 있는 보스방이면 보스 곡, 아니면 던전 곡.
-  Bgm get bgm => room.type == RoomType.boss && bossAlive ? Bgm.boss : Bgm.dungeon;
+  Bgm get bgm => switch (room.type) {
+        RoomType.boss when bossAlive => Bgm.boss,
+        RoomType.owlShop => Bgm.shop,
+        RoomType.treasure => Bgm.treasure,
+        _ => Bgm.dungeon,
+      };
   final Set<Trait> traits = {};
 
   Weapon? pedestalWeapon;
