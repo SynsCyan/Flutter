@@ -158,6 +158,8 @@ class _IntroScreenState extends State<IntroScreen> with SingleTickerProviderStat
                   image: _layer == null && _elapsed < IntroTitleTimes.revealEnd ? null : _image,
                   layer: _layer,
                   lanternOn: _elapsed >= IntroTitleTimes.revealStart,
+                  gateLeft: IntroArt.gateLeft,
+                  gateRight: IntroArt.gateRight,
                 ),
               ),
             ),
