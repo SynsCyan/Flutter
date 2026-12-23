@@ -8,7 +8,7 @@
 PRODUCT_NAME = hello_world
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.example.helloWorld
+PRODUCT_BUNDLE_IDENTIFIER = com.cyannium.wick
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.example. All rights reserved.

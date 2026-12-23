@@ -229,9 +229,22 @@ void main() {
     run.closeAltarMenu();
     expect(run.stairsPos, isNotNull);
 
-    run.player.pos = run.stairsPos!;
-    run.update(1 / 60, GameInput());
+    // 계단 문은 보스방 위쪽 벽에 생기고(12/21), 그 앞으로 걸어가면 다음 층으로 가요.
+    final door = run.layout.stairsDoorTile;
+    expect(door.y, 0);
+    expect(run.layout.doorTiles.values.contains(door), isFalse, reason: '들어온 문과 겹치지 않아요');
+    run.player.pos = run.stairsPos! + const Vec(0, 6);
+    for (var i = 0; i < 30 && run.phase != RunPhase.cleared; i++) {
+      run.update(1 / 60, GameInput()..move = const Vec(0, -1));
+    }
     expect(run.phase, RunPhase.cleared);
+
+    // 12/23 "데모 끝" 화면에 보여 줄 기록
+    final summary = run.summary;
+    expect(summary.kills, greaterThan(1), reason: '방마다 쓰러뜨린 적과 쥐 왕을 세요');
+    expect(summary.ashOffered, carried);
+    expect(summary.traits, hasLength(1));
+    expect(summary.character.heroName, '루멘');
   });
 
   test('보스방에서 쥐 왕은 작은 쥐를 한 마리만 불러요', () {

@@ -76,7 +76,7 @@ void main() {
     test('양손 무기는 불꽃 던지기를 못 써요(스태프만 예외)', () {
       expect(Weapon.oneHandSword.allowsFlameThrow, isTrue);
       expect(Weapon.twoHandSword.allowsFlameThrow, isFalse);
-      expect(Weapon.staff.allowsFlameThrow, isTrue);
+      expect(Weapon.staff.allowsFlameThrow, isFalse); // 12/23 스태프 버프 대신 막음
     });
   });
 }

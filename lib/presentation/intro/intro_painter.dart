@@ -1,262 +1,237 @@
-// presentation 계층: 인트로 한 장면(한 프레임)을 그리는 화가
+// presentation 계층: 인트로 그리기
 //
-// 시간 [t]를 받아서 그 순간의 화면을 그려요.
-// 1초에 60번쯤 다시 불려서 움직이는 것처럼 보여요.
+// 잼민이 최종 인트로(wick_intro_최종_사운드포함.html, 12/20 밤)의 render()를 옮겼어요. 그림 좌표는 1280x720이에요.
+// 1) 글자 지운 배경 + 들고 있는 등불이 숨 쉬듯 빛나요(막이 걷히기 시작하면)
+//    그 위에 320x180 제목 판(intro_title_layer.dart)을 4배로 늘려 덮어요(문 쪽으로 다가가도 판은 그대로)
+// 2) 시작하면: 철문 두 짝(배경에서 잘라 낸 진짜 그림)이 안쪽으로 열리고 문 너머는 깜깜해요.
+//    화면이 문 쪽으로 다가가며 둘레가 어두워져요(12/22 잼민이 문 수정판).
+// 3) 마지막에 바둑판 무늬로 검게 덮여요
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../pixel/pixel_canvas.dart';
-import '../pixel/pixel_font.dart';
-import 'graveyard_art.dart';
+import 'intro_glyphs.dart';
 import 'intro_timeline.dart';
 
-/// 작은 도화지(192x108)를 화면에 얼마나 크게, 어디에 놓을지 계산해요.
+const double artW = 1280;
+const double artH = 720;
+
+/// 화면 크기에 맞춰 그림(1280x720)을 얼마나 줄이고 어디에 둘지(가운데, 비율 유지)
 class IntroLayout {
   IntroLayout(Size size) {
-    final fit = (size.width / artW) < (size.height / artH)
-        ? size.width / artW
-        : size.height / artH;
-    // 칸 크기를 정수로 맞추면 도트가 또렷해요.
-    scale = fit >= 1 ? fit.floorToDouble() : fit;
-    offset = Offset(
-      ((size.width - artW * scale) / 2).floorToDouble(),
-      ((size.height - artH * scale) / 2).floorToDouble(),
-    );
+    scale = math.min(size.width / artW, size.height / artH);
+    offset = Offset((size.width - artW * scale) / 2, (size.height - artH * scale) / 2);
   }
 
   late final double scale;
   late final Offset offset;
 
-  /// 화면에서 누른 위치를 도화지 칸 좌표로 바꿔요.
+  /// 화면에서 누른 위치를 그림 좌표로 바꿔요.
   Offset toArt(Offset screen) => (screen - offset) / scale;
 }
 
-/// 제목과 START의 위치 (도화지 칸 기준)
-class TitlePlacement {
-  static const int glyphScale = 2;
-  static const int finalX = 9;
-  static const int finalY = 30;
-
-  /// 검은 화면에서 처음 나타날 때는 가운데에 와요.
-  static int startX(TitleWord word) => (artW - word.width(glyphScale)) ~/ 2;
-  static const int startY = 12;
-  static const int menuX = 11;
-  static const int menuY = 68;
-  static Rect get languageButton => const Rect.fromLTWH(179, 2, 11, 11);
-  static Rect get startButton =>
-      const Rect.fromLTWH(menuX - 6.0, menuY - 5.0, 44, 15);
-}
-
 class IntroPainter extends CustomPainter {
-  IntroPainter({
-    required this.t,
-    this.english = false,
-  });
+  IntroPainter(
+      {required this.t,
+      required this.progress,
+      required this.image,
+      this.layer,
+      this.lanternOn = true,
+      this.gateLeft,
+      this.gateRight});
 
+  /// 화면이 열린 뒤 흐른 시간(빛이 숨 쉬는 데 써요)
   final double t;
 
-  /// true면 영어 제목 "WICK", false면 한국어 제목 "심지"
-  final bool english;
+  /// 시작을 누른 뒤 흐른 시간. 아직 안 눌렀으면 0이에요.
+  final double progress;
+  final ui.Image? image;
 
-  static ui.Image? _sceneImage;
+  /// 320x180 제목 판(막·제목·버튼). 아직 없으면 null
+  final ui.Image? layer;
 
-  /// 움직이지 않는 배경은 처음 한 번만 그려서 그림(Image)으로 저장해 둬요.
-  static ui.Image _scene() {
-    final cached = _sceneImage;
-    if (cached != null) return cached;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    paintStaticScene(PixelCanvas(canvas));
-    final image = recorder.endRecording().toImageSync(artW, artH);
-    _sceneImage = image;
-    return image;
-  }
+  /// 등불 빛(막이 걷히기 시작한 뒤부터 켜요)
+  final bool lanternOn;
+
+  /// 철문 왼쪽·오른쪽 짝. 없으면 문 자리가 검게만 열려요.
+  final ui.Image? gateLeft;
+  final ui.Image? gateRight;
+
+  static final Paint _pix = Paint()
+    ..filterQuality = FilterQuality.none
+    ..isAntiAlias = false;
+
+  // 철문 아치 자리(1280x720 기준)
+  static const double _left = 755, _right = 937, _mid = 845, _springY = 262, _peakY = 170, _botY = 499;
+  static const _bayer = [
+    [0, 8, 2, 10],
+    [12, 4, 14, 6],
+    [3, 11, 1, 9],
+    [15, 7, 13, 5],
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-        Offset.zero & size, Paint()..color = const Color(0xFF000000));
-    final layout = IntroLayout(size);
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF05050D));
+    final l = IntroLayout(size);
     canvas.save();
-    canvas.translate(layout.offset.dx, layout.offset.dy);
-    canvas.scale(layout.scale);
-    canvas.clipRect(const Rect.fromLTWH(0, 0, artW * 1.0, artH * 1.0));
-    final pc = PixelCanvas(canvas);
+    canvas.translate(l.offset.dx, l.offset.dy);
+    canvas.scale(l.scale);
+    canvas.clipRect(const Rect.fromLTWH(0, 0, artW, artH));
 
-    final move = IntroTimeline.easeInOut(
-      IntroTimeline.progress(t, IntroTimeline.moveStart, IntroTimeline.moveEnd),
-    );
-
-    if (move > 0) {
-      // 1) 배경 그림
-      canvas.drawImageRect(
-        _scene(),
-        const Rect.fromLTWH(0, 0, artW * 1.0, artH * 1.0),
-        const Rect.fromLTWH(0, 0, artW * 1.0, artH * 1.0),
-        Paint()
-          ..filterQuality = FilterQuality.none
-          ..isAntiAlias = false,
-      );
-      // 2) 움직이는 것들: 반짝이는 별, 안개, 등불 빛
-      paintTwinkles(pc, t);
-      paintFog(pc, t, 1);
-      final lantern = IntroTimeline.progress(
-        t,
-        IntroTimeline.lanternStart,
-        IntroTimeline.lanternEnd,
-      );
-      // 불이 붙을 때 한두 번 깜빡이며 켜져요.
-      final ignite =
-          lantern < 1 && lantern > 0.15 && lantern < 0.3 ? 0.3 : lantern;
-      paintLanternLight(pc, t, ignite);
-      // 3) 아직 드러나지 않은 아래쪽은 검게 가려요 (위에서부터 서서히 드러나요)
-      _paintRevealMask(pc, move);
+    final open = IntroTimeline.open(progress);
+    final zoom = IntroTimeline.zoom(progress);
+    canvas.save();
+    final cam = 1 + zoom * zoom * 0.75;
+    canvas.translate(_mid, 330);
+    canvas.scale(cam);
+    canvas.translate(-_mid, -330);
+    final img = image;
+    if (img != null) {
+      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+          const Rect.fromLTWH(0, 0, artW, artH), _pix);
     }
-
-    // 4) 제목 (검은 화면 위에서 먼저 나타나요)
-    _paintTitle(pc, move);
-
-    // 5) START
-    if (t >= IntroTimeline.startShow) {
-      final blinkOn = ((t - IntroTimeline.startShow) % 1.0) < 0.7;
-      const x = TitlePlacement.menuX;
-      const y = TitlePlacement.menuY;
-      if (blinkOn) drawSmallText(pc, '>', x, y, const Color(0xFFFFC75A));
-      drawSmallText(pc, 'START', x + 6, y, const Color(0xFFFFE9B8));
-      pc.rect(
-          x + 6, y + 7, smallTextWidth('START'), 1, const Color(0xFF6A5A8A));
-    }
-
-    // 5-1) 오른쪽 위 언어 버튼: 누르면 제목이 심지 <-> WICK으로 바뀌어요.
-    if (t >= IntroTimeline.startShow) {
-      final r = TitlePlacement.languageButton;
-      final label = english ? 'KO' : 'EN';
-      pc.rect(r.left.toInt(), r.top.toInt(), r.width.toInt(), r.height.toInt(),
-          const Color(0xFF3B3259));
-      pc.rect(r.left.toInt() + 1, r.top.toInt() + 1, r.width.toInt() - 2,
-          r.height.toInt() - 2, const Color(0xFF0B0A18));
-      drawSmallText(
-        pc,
-        label,
-        r.left.toInt() + (r.width.toInt() - smallTextWidth(label)) ~/ 2,
-        r.top.toInt() + 3,
-        const Color(0xFFA99CCC),
-      );
-    }
+    if (lanternOn) _glows(canvas);
+    if (open > 0) _gate(canvas, open);
     canvas.restore();
-
-    // 6) 휴대폰을 세로로 들고 있으면, 그림 아래에 "가로로 돌려 보세요" 안내
-    if (size.height > size.width && t >= IntroTimeline.done) {
-      const hint = 'TURN YOUR PHONE SIDEWAYS';
-      final hs = layout.scale < 1 ? 1.0 : layout.scale;
-      final hw = smallTextWidth(hint) * hs;
-      canvas.save();
-      canvas.translate(
-        ((size.width - hw) / 2).floorToDouble(),
-        (layout.offset.dy + artH * layout.scale + 24).floorToDouble(),
-      );
-      canvas.scale(hs);
-      drawSmallText(PixelCanvas(canvas), hint, 0, 0, const Color(0xFF6A6F99));
-      canvas.restore();
+    final lay = layer;
+    if (lay != null) {
+      canvas.drawImageRect(lay, Rect.fromLTWH(0, 0, lay.width.toDouble(), lay.height.toDouble()),
+          const Rect.fromLTWH(0, 0, artW, artH), _pix);
     }
+
+    final d = IntroTimeline.dither(progress);
+    if (d > 0) _dither(canvas, d);
+    canvas.restore();
   }
 
-  void _paintRevealMask(PixelCanvas pc, double move) {
-    const band = 12; // 그림과 검은색이 섞이는 경계 두께
-    final edge = -band + (artH + band * 2) * move;
-    for (var y = 0; y < artH; y++) {
-      final v = (edge - y) / band; // 1 이상이면 완전히 보임, 0 이하면 완전히 가림
-      if (v >= 1) continue;
-      if (v <= 0) {
-        pc.rect(0, y, artW, 1, const Color(0xFF000000));
-        continue;
-      }
-      for (var x = 0; x < artW; x++) {
-        if (!ditherOn(x, y, v)) pc.px(x, y, const Color(0xFF000000));
-      }
-    }
+  /// 들고 있는 등불 유리(잼민이가 잰 자리)에서 퍼지는 부드러운 빛
+  void _glows(Canvas c) {
+    final f = 0.5 + 0.5 * math.sin(t * 4.8) * 0.65 + math.cos(t * 11.2) * 0.15;
+    final at = Offset(introLantern['retriever']!.$1, introLantern['retriever']!.$2);
+    final r = 52 + f * 8, a = 0.20 + f * 0.12;
+    c.drawCircle(
+        at,
+        r,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = RadialGradient(colors: [
+            Color.fromRGBO(255, 200, 90, a),
+            Color.fromRGBO(255, 180, 70, a * 0.4),
+            const Color.fromRGBO(255, 170, 60, 0),
+          ], stops: const [
+            0,
+            0.45,
+            1
+          ]).createShader(Rect.fromCircle(center: at, radius: r)));
   }
 
-  void _paintTitle(PixelCanvas pc, double move) {
-    final fade = IntroTimeline.progress(
-      t,
-      IntroTimeline.titleFadeStart,
-      IntroTimeline.titleFadeEnd,
-    );
-    if (fade <= 0) return;
-    // 투명도를 4단계로 끊어 옛날 게임처럼 '툭툭' 밝아지게 해요.
-    final alpha = ((fade * 4).ceil() / 4).clamp(0.0, 1.0);
-    final word = english ? titleEnglish : titleKorean;
-    final startX = TitlePlacement.startX(word);
-    final x = (startX + (TitlePlacement.finalX - startX) * move).round();
-    final y = (TitlePlacement.startY +
-            (TitlePlacement.finalY - TitlePlacement.startY) * move)
-        .round();
-    const s = TitlePlacement.glyphScale;
-    final shadow = const Color(0xFF2A1838).withValues(alpha: alpha);
-    final top = const Color(0xFFFFEBC0).withValues(alpha: alpha);
-    final bottom = const Color(0xFFF2B35E).withValues(alpha: alpha);
+  /// 철문 두 짝이 바깥 경첩을 축으로 안쪽(깜깜한 지하)으로 열려요. 빛은 새지 않아요.
+  void _gate(Canvas c, double open) {
+    const rx = (_right - _left) / 2;
+    const ry = _springY - _peakY;
+    const gateH = _botY - _peakY;
+    final ease = open < 0.5 ? 2 * open * open : 1 - math.pow(-2 * open + 2, 2) / 2;
+    final angle = ease * 1.26; // 최대 약 72도
+    final cosA = math.max(0.08, math.cos(angle));
+    final sinA = math.sin(angle);
+    const voidColor = Color(0xFF05040A);
 
-    // 같은 모양을 오른쪽·아래로 한 칸씩 겹쳐 찍어서 획을 굵게 만들어요.
-    void glyph(List<String> g, int gx) {
-      final lower = [for (var i = 0; i < 6; i++) '', ...g.sublist(6)];
-      for (final o in const [
-        [2, 2],
-        [1, 2],
-        [2, 1]
-      ]) {
-        pc.bitmap(g, gx + o[0], y + o[1], shadow, scale: s);
+    final arch = Path()
+      ..moveTo(_left, _botY)
+      ..lineTo(_left, _springY)
+      ..arcTo(
+          Rect.fromCenter(center: const Offset(_mid, _springY), width: rx * 2, height: ry * 2), math.pi, math.pi, false)
+      ..lineTo(_right, _botY)
+      ..close();
+    c.save();
+    c.clipPath(arch);
+    c.drawRect(const Rect.fromLTRB(_left, _peakY, _right, _botY), Paint()..color = voidColor);
+
+    final left = gateLeft, right = gateRight;
+    if (left != null && right != null) {
+      const step = 2.0; // 2픽셀 띠로 잘라 그려서 도트 느낌을 살려요
+      final maxDark = 0.72 * ease;
+      final persp = 0.14 * sinA;
+      void strip(ui.Image leaf, double sx, double w, double dx, double depth) {
+        final dw = math.max(1.0, (w * cosA).ceilToDouble() + 1);
+        final dh = (gateH * (1 - depth * persp)).roundToDouble();
+        final dy = (_peakY + (gateH - dh) * 0.52).roundToDouble();
+        final dst = Rect.fromLTWH(dx, dy, dw, dh);
+        c.drawImageRect(leaf, Rect.fromLTWH(sx, 0, w, gateH), dst, _pix);
+        final dark = depth * maxDark;
+        if (dark > 0.02) c.drawRect(dst, Paint()..color = voidColor.withValues(alpha: dark));
       }
-      for (final o in const [
-        [0, 0],
-        [1, 0],
-        [0, 1],
-        [1, 1]
-      ]) {
-        pc.bitmap(g.sublist(0, 6), gx + o[0], y + o[1], top, scale: s);
-        pc.bitmap(lower, gx + o[0], y + o[1], bottom, scale: s);
+
+      final lw = left.width.toDouble();
+      for (var sx = 0.0; sx < lw; sx += step) {
+        final w = math.min(step, lw - sx);
+        strip(left, sx, w, (_left + sx * cosA).roundToDouble(), sx / lw);
       }
-    }
-
-    var gx = x;
-    var wickX = x;
-    for (var i = 0; i < word.glyphs.length; i++) {
-      final g = word.glyphs[i];
-      glyph(g, gx);
-      if (i == word.wickGlyph) wickX = gx + word.wickCol * s;
-      gx += (g.first.length + TitleWord.gap) * s;
-    }
-
-    // 세로획 위에 작은 불씨: 이름처럼 심지(wick)에 불이 붙어요.
-    if (t >= IntroTimeline.wickLight) {
-      final wx = wickX;
-      final grow = IntroTimeline.progress(
-          t, IntroTimeline.wickLight, IntroTimeline.wickLight + 0.5);
-      final flick = (t * 8).floor() % 3;
-      final h = grow < 0.5 ? 1 : (flick == 0 ? 4 : 3);
-      pc.rect(wx, y - h - 1, 3, h,
-          const Color(0xFFFF8A33).withValues(alpha: alpha));
-      pc.rect(wx + 1, y - h, 1, h,
-          const Color(0xFFFFC75A).withValues(alpha: alpha));
-      if (h >= 3) {
-        pc.px(wx + (flick == 1 ? 2 : 1), y - h - 2,
-            const Color(0xFFFFE9B8).withValues(alpha: alpha));
+      final rw = right.width.toDouble();
+      for (var sx = 0.0; sx < rw; sx += step) {
+        final w = math.min(step, rw - sx);
+        strip(right, sx, w, (_right - (rw - sx) * cosA).roundToDouble(), (rw - sx) / rw);
       }
     }
 
-    // 부제
-    drawSmallText(
-      pc,
-      'THE LIGHTKEEPER',
-      x,
-      y + 12 * s + 4,
-      const Color(0xFFA99CCC).withValues(alpha: alpha),
-    );
+    // 아치 안쪽 둘레를 어둡게
+    c.drawRect(
+        const Rect.fromLTRB(_left, _peakY, _right, _botY),
+        Paint()
+          ..shader = ui.Gradient.radial(
+            const Offset(_mid, _peakY + gateH * 0.48),
+            math.max(rx, gateH) * 0.85,
+            [
+              voidColor.withValues(alpha: 0.18 * ease),
+              voidColor.withValues(alpha: 0.45 + 0.25 * ease),
+              voidColor.withValues(alpha: 0.92),
+            ],
+            const [0, 0.65, 1],
+            TileMode.clamp,
+            null,
+            const Offset(_mid, _peakY + gateH * 0.45),
+            math.min(rx, gateH) * 0.15,
+          ));
+    c.restore();
+
+    // 문 안으로 들어가며 화면 전체가 살짝 어두워져요
+    c.drawRect(
+        const Rect.fromLTWH(0, 0, artW, artH),
+        Paint()
+          ..shader = ui.Gradient.radial(
+            const Offset(artW / 2, artH / 2),
+            artW * 0.72,
+            [
+              voidColor.withValues(alpha: 0.10 + 0.22 * ease),
+              voidColor.withValues(alpha: 0.28 + 0.48 * ease),
+            ],
+            const [0, 1],
+            TileMode.clamp,
+            null,
+            const Offset(_mid, _peakY + gateH * 0.48),
+            80 * (1 - ease * 0.35),
+          ));
+  }
+
+  void _dither(Canvas c, double p) {
+    const cell = 16.0;
+    final black = Paint()..color = const Color(0xFF05050D);
+    for (var r = 0; r * cell < artH; r++) {
+      for (var col = 0; col * cell < artW; col++) {
+        if (p >= (_bayer[r & 3][col & 3] + 0.5) / 16) {
+          c.drawRect(Rect.fromLTWH(col * cell, r * cell, cell, cell), black);
+        }
+      }
+    }
   }
 
   @override
-  bool shouldRepaint(IntroPainter oldDelegate) =>
-      oldDelegate.t != t ||
-      oldDelegate.english != english;
+  bool shouldRepaint(IntroPainter old) =>
+      old.t != t ||
+      old.progress != progress ||
+      old.image != image ||
+      old.layer != layer ||
+      old.gateLeft != gateLeft;
 }

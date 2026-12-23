@@ -7,8 +7,10 @@
 const double tileSize = 16;
 
 /// 게임 화면 크기(가로 화면, 픽셀).
-const double screenWidth = 320;
-const double screenHeight = 180;
+/// 12/20: 방 둘레에 두꺼운 테두리 벽(위 3칸)을 보이려고 320x180에서 1.2배 넓혔어요.
+/// 그만큼 캐릭터와 방이 화면에서 조금 작아 보여요(캐릭터가 크다는 12/18 후기와 같은 방향).
+const double screenWidth = 384;
+const double screenHeight = 216;
 
 class Tuning {
   Tuning._();
@@ -23,6 +25,12 @@ class Tuning {
 
   // ── 불꽃 던지기(랜턴 원거리) ──
   static const double flameOilCost = 1;
+
+  /// 스태프 불꽃이 적에게 맞으면 둘레 이 칸 안의 다른 적도 피해를 받아요(12/23).
+  static const double staffSplashTiles = 1;
+
+  /// 스태프 둘레 피해 = 캐릭터 공격력 × 이 값(엠버는 0.7)
+  static const double staffSplashScale = 0.7;
   static const double flameDamage = 1;
   static const double flameRangeTiles = 4; // 여우 스태프보다 짧게
   static const double flameSpeedTilesPerSecond = 10;

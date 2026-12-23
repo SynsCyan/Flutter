@@ -1,59 +1,19 @@
+// presentation 계층: 설정 화면(주소 /setting)
+//
+// 12/23부터 로비와 게임 멈춤 창에서는 설정 창(SettingsPanel)을 그 자리에 띄워요.
+// 이 화면은 주소로 바로 들어올 때를 위해 같은 창을 가운데 보여 줘요.
 import 'package:material_ui/material_ui.dart';
-import 'setting_controller.dart';
 
-class SettingPage extends StatefulWidget {
+import 'settings_panel.dart';
+
+class SettingPage extends StatelessWidget {
   const SettingPage({super.key});
-
-  @override
-  State<SettingPage> createState() => _SettingPageState();
-}
-
-class _SettingPageState extends State<SettingPage> {
-  late final SettingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = SettingController()..initialize();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Setting'),
-      ),
-      body: Center(
-        child: ListenableBuilder(
-          listenable: _controller,
-          builder: (context, _) {
-            if (_controller.isLoading) {
-              return const CircularProgressIndicator();
-            }
-            return Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(_controller.state.title),
-                const SizedBox(height: 8),
-                Text(
-                  '${_controller.state.count}',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _controller.incrementCount,
-        child: const Icon(Icons.add),
-      ),
+      backgroundColor: const Color(0xFF05040A),
+      body: Center(child: SettingsPanel(onClose: () => Navigator.of(context).maybePop())),
     );
   }
 }

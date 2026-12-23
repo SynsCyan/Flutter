@@ -3,13 +3,14 @@ import 'package:hello_world/presentation/raven_merchant/raven_merchant_page.dart
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('까마귀 상인 화면이 뜨고, + 버튼을 누르면 숫자가 올라가요', (tester) async {
+  testWidgets('까마귀 상인 화면이 뜨고, 강화 목록은 준비 중이라고 보여요', (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: RavenMerchantPage()));
-    await tester.pumpAndSettle();
-    expect(find.text('0'), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-    expect(find.text('1'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('까마귀 상인'), findsOneWidget);
+    expect(find.textContaining('준비 중'), findsOneWidget);
+    expect(find.byKey(const Key('shop_close')), findsOneWidget);
   });
 }

@@ -1,7 +1,7 @@
 // presentation 계층: 1층 게임 화면 (테스트 버전)
 //
 // Flame 게임 화면 위에 터치 버튼, 미니맵, 제단 창, 올빼미 상점 창, 죽음·클리어 창을 겹쳐 그려요.
-// 동선: 메인 [게임 시작] → 이 화면(1층 무기방) → … → 계단 → 클리어 창 → 홈
+// 동선: 메인 [게임 시작] → 이 화면(1층 무기방) → … → 계단 → "데모 끝" 안내 화면 → 홈
 import 'dart:math';
 
 import 'package:flame/game.dart';
@@ -10,15 +10,18 @@ import 'package:material_ui/material_ui.dart';
 import '../../application/game/floor_run.dart';
 import '../../application/game/game_input.dart';
 import '../../domain/game/altar.dart';
+import '../../domain/game/character.dart';
 import '../../domain/game/owl_figurine.dart';
-import '../../domain/game/relic.dart';
 import '../../domain/game/tuning.dart';
 import '../../domain/game/special_rooms.dart';
 import '../../infrastructure/game/prefs_ash_vault.dart';
 import '../app_routes.dart';
+import '../setting/settings_panel.dart';
+import 'demo_end_panel.dart';
 import 'figurine_painter.dart';
 import 'keyboard_controls.dart';
 import 'hud_panels.dart';
+import '../shop/shop_screen.dart';
 import 'palette.dart';
 import 'touch_controls.dart';
 import 'wick_game.dart';
@@ -31,7 +34,10 @@ class GamePage extends StatefulWidget {
   /// 테스트나 화면 캡처에서 미리 준비한 판을 넣을 때만 써요.
   final FloorRun? initialRun;
 
-  const GamePage({super.key, this.seed, this.vault, this.initialRun});
+  /// 로비에서 고른 캐릭터. 없으면 루멘(골든 리트리버)이에요.
+  final Character? character;
+
+  const GamePage({super.key, this.seed, this.vault, this.initialRun, this.character});
 
   @override
   State<GamePage> createState() => _GamePageState();
@@ -47,6 +53,9 @@ class _GamePageState extends State<GamePage> {
   late WickGame _game;
   bool _paused = false;
 
+  /// 멈춤 창에서 연 환경 설정 창(12/23)
+  bool _settingsOpen = false;
+
   @override
   void initState() {
     super.initState();
@@ -59,6 +68,7 @@ class _GamePageState extends State<GamePage> {
     _run = prepared ??
         FloorRun.start(
           seed: seed ?? Random().nextInt(1 << 30),
+          character: widget.character ?? Character.retriever,
           onAshOffered: (n) => _vault.add(n),
         );
     _game = WickGame(run: _run, input: _input);
@@ -72,6 +82,7 @@ class _GamePageState extends State<GamePage> {
   void _togglePause() {
     setState(() {
       _paused = !_paused;
+      _settingsOpen = false;
       _input.clear();
       _paused ? _game.pauseEngine() : _game.resumeEngine();
     });
@@ -115,6 +126,11 @@ class _GamePageState extends State<GamePage> {
             children: [
               FilledButton(key: const Key('resume_button'), onPressed: _togglePause, child: const Text('계속하기')),
               const SizedBox(height: 8),
+              OutlinedButton(
+                  key: const Key('pause_settings_button'),
+                  onPressed: () => setState(() => _settingsOpen = true),
+                  child: const Text('환경 설정')),
+              const SizedBox(height: 8),
               OutlinedButton(onPressed: () => AppRoutes.goHome(context), child: const Text('홈으로')),
               const SizedBox(height: 12),
               const Text(KeyboardControls.help,
@@ -122,6 +138,21 @@ class _GamePageState extends State<GamePage> {
                   textAlign: TextAlign.center,
                   style: TextStyle(color: WickColors.text, fontSize: 11)),
             ],
+          ),
+        if (_paused && _settingsOpen)
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: () => setState(() => _settingsOpen = false),
+              child: ColoredBox(
+                color: const Color(0x66000000),
+                child: Center(
+                  child: GestureDetector(
+                    onTap: () {}, // 창 안을 눌러도 닫히지 않게
+                    child: SettingsPanel(onClose: () => setState(() => _settingsOpen = false)),
+                  ),
+                ),
+              ),
+            ),
           ),
         if (phase == RunPhase.altarMenu)
           _AltarPanel(run: _run, onChanged: () => setState(() {}), onClose: () {
@@ -146,16 +177,7 @@ class _GamePageState extends State<GamePage> {
             ],
           ),
         if (phase == RunPhase.cleared)
-          _Panel(
-            title: '1층 클리어!',
-            message: '테스트 버전은 여기까지예요. 바친 재 ${_run.altar?.ashOffered ?? 0}개는 저장됐어요.'
-                '${_run.traits.isEmpty ? '' : '\n고른 특성: ${_run.traits.map((t) => '${t.koreanName}(${t.description})').join(', ')} · 2층부터 적용돼요.'}',
-            children: [
-              FilledButton(key: const Key('clear_home_button'), onPressed: () => AppRoutes.goHome(context), child: const Text('홈으로')),
-              const SizedBox(height: 8),
-              OutlinedButton(onPressed: _restart, child: const Text('한 판 더')),
-            ],
-          ),
+          DemoEndPanel(run: _run, onHome: () => AppRoutes.goHome(context), onRetry: _restart),
         ]);
       }),
     );
@@ -199,155 +221,119 @@ class _Panel extends StatelessWidget {
   }
 }
 
-/// 올빼미 상점 창: 들고 있는 재로 기름이나 영혼 조각을 사요(가격은 기본값).
-/// 올빼미는 수집가라서, 가진 유물을 유물마다 정한 값(데모는 재 5개)에 팔 수도 있어요.
+/// 올빼미 상점 창(12/20 잼민이 상점 화면): 들고 있는 재로 기름이나 영혼 조각, 유물을 사요.
+/// 올빼미는 수집가라서, [팔기] 탭에서 가진 유물을 유물마다 정한 값(데모는 재 5개)에 팔 수도 있어요.
+/// 방 바닥에는 리트리버가 서 있고, 카운터 피규어 2개를 누르면 올빼미가 한마디 해요.
 class _ShopPanel extends StatelessWidget {
   final FloorRun run;
   final VoidCallback onChanged;
   final VoidCallback onClose;
   const _ShopPanel({required this.run, required this.onChanged, required this.onClose});
 
+  void _act(bool Function() action) {
+    action();
+    onChanged();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return _Panel(
-      title: '올빼미 상인',
-      message: '"${run.owlLine ?? '재를 가져왔나? 빛을 나눠 주지.'}" (들고 있는 재 ${run.ashCarried}개)',
-      children: [
-        // 카운터 위 장식 피규어 2개: 팔지 않고, 누르면 올빼미가 한마디 해요.
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          for (final f in OwlFigurine.values) ...[
-            _figurineButton(f),
-            if (f != OwlFigurine.values.last) const SizedBox(width: 18),
-          ],
-        ]),
-        const SizedBox(height: 10),
-        for (final item in ShopItem.values) ...[
-          _shopButton(item),
-          const SizedBox(height: 8),
+    final relic = run.shopRelic;
+    final buy = <ShopEntry>[
+      for (final item in ShopItem.values)
+        ShopEntry(
+          key: Key('shop_${item.name}'),
+          icon: item == ShopItem.oil ? 'item_oil' : 'item_orb',
+          name: item == ShopItem.oil ? item.koreanName : '영혼 조각',
+          description: item == ShopItem.oil ? '등불에 기름을 채워요.' : '꺼진 영혼 불꽃 한 칸을 다시 켜요.',
+          price: '${item.price}',
+          blocked: run.canBuy(item)
+              ? null
+              : run.ashCarried < item.price
+                  ? '재가 모자라요'
+                  : (item == ShopItem.oil ? '기름이 가득해요' : '영혼이 가득해요'),
+          onBuy: () => _act(() => run.buy(item)),
+        ),
+      if (relic != null)
+        ShopEntry(
+          key: const Key('buy_relic'),
+          icon: 'assets/sprites/relic_${relic.name}.png',
+          name: '유물: ${relic.koreanName}',
+          description: relic.description,
+          price: '${Tuning.shopRelicPrice}',
+          sold: run.shopRelicSold,
+          blocked: run.canBuyShopRelic || run.shopRelicSold
+              ? null
+              : (run.relics.contains(relic) ? '이미 가진 유물이에요' : '재가 모자라요'),
+          onBuy: () => _act(run.buyShopRelic),
+        ),
+    ];
+    final sell = <ShopEntry>[
+      for (final r in run.relics.toList())
+        ShopEntry(
+          key: Key('sell_${r.name}'),
+          icon: 'assets/sprites/relic_${r.name}.png',
+          name: r.koreanName,
+          description: '${r.description} · 팔면 효과가 사라져요.',
+          price: '+${r.sellPrice}',
+          onBuy: () => _act(() => run.sellRelic(r)),
+        ),
+    ];
+    return Positioned.fill(
+      child: ShopScreen(
+        merchant: ShopMerchant.owl,
+        accent: ShopAccent.gold,
+        merchantName: '올빼미 상인',
+        line: run.owlLine ?? '재를 가져왔나? 빛을 나눠 주지.',
+        thanksLine: '좋은 거래였네. 빛이 함께하길.',
+        currencyIcon: 'icon_ash',
+        currencyText: '${run.ashCarried}',
+        onClose: onClose,
+        tabs: [
+          ShopTab(label: '사기', entries: buy),
+          ShopTab(label: '팔기', entries: sell, actionLabel: '팔기', emptyText: '팔 유물이 없어요.\n수집가 올빼미는 유물을 사들여요.'),
         ],
-        if (run.shopRelic != null) ...[
-          _relicBuyButton(run.shopRelic!),
-          const SizedBox(height: 8),
+        floor: [
+          // 방 바닥 가운데에 선 리트리버
+          Positioned(
+            left: 914,
+            top: 574,
+            width: 96,
+            height: 108,
+            child: Image.asset('assets/sprites/hero_down_0.png', fit: BoxFit.fill, filterQuality: FilterQuality.none),
+          ),
+          for (final (i, f) in OwlFigurine.values.indexed) _figurine(f, i == 0 ? 700 : 1130),
         ],
-        if (run.relics.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          const Text('수집가 올빼미가 유물을 사들여요. 팔면 그 효과는 사라져요.',
-              textAlign: TextAlign.center, style: TextStyle(color: WickColors.mapTreasure, fontSize: 11)),
+      ),
+    );
+  }
+
+  Widget _figurine(OwlFigurine figurine, double x) {
+    return Positioned(
+      left: x,
+      top: 566,
+      width: 150,
+      height: 150,
+      child: GestureDetector(
+        key: Key('figurine_${figurine.name}'),
+        onTap: () {
+          run.tapFigurine(figurine);
+          onChanged();
+        },
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 70,
+            height: 80,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: const Color(0xCC2A2420),
+              border: Border.all(color: const Color(0xFF8A6A3A), width: 3),
+            ),
+            child: CustomPaint(painter: FigurinePainter(figurine)),
+          ),
           const SizedBox(height: 6),
-          for (final relic in run.relics.toList()) ...[
-            _sellButton(relic),
-            const SizedBox(height: 8),
-          ],
-        ],
-        FilledButton(key: const Key('shop_close'), onPressed: onClose, child: const Text('닫기')),
-      ],
-    );
-  }
-
-  Widget _figurineButton(OwlFigurine figurine) {
-    return GestureDetector(
-      key: Key('figurine_${figurine.name}'),
-      onTap: () {
-        run.tapFigurine(figurine);
-        onChanged();
-      },
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          width: 40,
-          height: 46,
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: const Color(0xFF2A2420),
-            border: Border.all(color: const Color(0xFF5A4A3A)),
-          ),
-          child: CustomPaint(painter: FigurinePainter(figurine)),
-        ),
-        const SizedBox(height: 3),
-        Text(figurine.koreanName, style: const TextStyle(color: Color(0xFF9A93A8), fontSize: 10)),
-      ]),
-    );
-  }
-
-  /// 상점이 파는 유물 하나(12/19). 팔렸거나 재가 모자라면 흐리게 보여요.
-  Widget _relicBuyButton(Relic relic) {
-    final on = run.canBuyShopRelic;
-    final label = run.shopRelicSold
-        ? '${relic.koreanName} · 팔렸어요'
-        : '유물: ${relic.koreanName} (${relic.description})  ·  재 ${Tuning.shopRelicPrice}';
-    return GestureDetector(
-      key: const Key('buy_relic'),
-      onTap: on
-          ? () {
-              run.buyShopRelic();
-              onChanged();
-            }
-          : null,
-      child: Opacity(
-        opacity: on ? 1 : 0.45,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFF232A48),
-            border: Border.all(color: WickColors.mapTreasure),
-          ),
-          child: Text(label,
-              textAlign: TextAlign.center, style: const TextStyle(color: WickColors.text, fontSize: 13)),
-        ),
-      ),
-    );
-  }
-
-  Widget _sellButton(Relic relic) {
-    return GestureDetector(
-      key: Key('sell_${relic.name}'),
-      onTap: () {
-        run.sellRelic(relic);
-        onChanged();
-      },
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
-        decoration: BoxDecoration(
-          color: const Color(0xFF2A2638),
-          border: Border.all(color: WickColors.mapTreasure),
-        ),
-        child: Text(
-          '${relic.koreanName} 팔기 (${relic.description})  ·  재 +${relic.sellPrice}',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: WickColors.text, fontSize: 13),
-        ),
-      ),
-    );
-  }
-
-  Widget _shopButton(ShopItem item) {
-    final on = run.canBuy(item);
-    final why = on
-        ? null
-        : run.ashCarried < item.price
-            ? '재가 모자라요'
-            : (item == ShopItem.oil ? '기름이 가득해요' : '영혼이 가득해요');
-    return GestureDetector(
-      key: Key('shop_${item.name}'),
-      onTap: on
-          ? () {
-              run.buy(item);
-              onChanged();
-            }
-          : null,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
-        decoration: BoxDecoration(
-          color: on ? const Color(0xFF242B45) : const Color(0xFF1A1E2E),
-          border: Border.all(color: on ? WickColors.mapShop : const Color(0xFF3A4566)),
-        ),
-        child: Text(
-          '${item.koreanName}  ·  재 ${item.price}${why == null ? '' : '  ($why)'}',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: on ? WickColors.text : const Color(0xFF6B6F80), fontSize: 13),
-        ),
+          Text(figurine.koreanName,
+              style: const TextStyle(fontFamily: 'Roboto', color: Color(0xFFE8D9B0), fontSize: 18)),
+        ]),
       ),
     );
   }
