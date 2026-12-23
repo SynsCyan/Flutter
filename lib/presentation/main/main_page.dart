@@ -12,10 +12,12 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/audio/sound_player.dart';
+import '../../application/setting/setting_service.dart';
 import '../../domain/audio/sound.dart';
 import '../../domain/game/character.dart';
 import '../../infrastructure/lobby/lobby_art.dart';
 import '../app_routes.dart';
+import '../setting/settings_panel.dart';
 import 'lobby_hotspots.dart';
 import 'lobby_painter.dart';
 import 'lobby_scene.dart';
@@ -34,6 +36,9 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   LobbyImages? _art = LobbyArt.current;
   String? _toast;
   double _toastLeft = 0;
+
+  /// 오른쪽 위 톱니바퀴로 여는 환경 설정 창(12/23 잼민이 디자인)
+  bool _settingsOpen = false;
 
   /// 소리 켜기/끄기: 게임 전체 소리를 함께 꺼요.
   bool get _muted => Sounds.current.muted;
@@ -128,12 +133,16 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
     }
     if (lobbySettingButton.inflate(4).contains(p)) {
       Sounds.current.play(Sfx.uiClick);
-      Navigator.of(context).pushNamed(AppRoutes.setting);
+      _settingsOpen = !_settingsOpen;
       return;
     }
     if (lobbySoundButton.inflate(3).contains(p)) {
-      Sounds.current.muted = !_muted;
+      SettingService.current.toggleSound(); // 설정 창의 [소리]와 같은 값이에요.
       if (!_muted) Sounds.current.play(Sfx.uiClick);
+      return;
+    }
+    if (_settingsOpen) {
+      _settingsOpen = false; // 설정 창 바깥을 누르면 닫혀요.
       return;
     }
     final art = _art;
@@ -181,7 +190,7 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
               key: const Key('lobby_touch_area'),
               behavior: HitTestBehavior.opaque,
               onTapUp: (d) => _onTap(d.localPosition, size),
-              child: CustomPaint(painter: LobbyPainter(_scene, _art)),
+              child: CustomPaint(painter: LobbyPainter(_scene, _art, ambience: SettingService.current.value.ambience)),
             ),
           ),
           if (!_scene.busy) ...[
@@ -209,6 +218,12 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
                 onClose: () => setState(_scene.clear),
                 onAction: () => setState(_action),
               ),
+            ),
+          if (_settingsOpen && !_scene.busy)
+            Positioned(
+              right: l.offset.dx + 12 * l.scale,
+              top: l.offset.dy + 64 * l.scale,
+              child: SettingsPanel(ui: ui, onClose: () => setState(() => _settingsOpen = false)),
             ),
           if (_toast != null)
             Positioned(

@@ -13,6 +13,12 @@ abstract class SoundPlayer {
   /// 소리 끄기(로비 소리 버튼·설정 화면).
   bool get muted;
   set muted(bool value);
+
+  /// 배경음·효과음 볼륨(0~1, 설정 창). 12/23
+  double get musicVolume;
+  set musicVolume(double value);
+  double get sfxVolume;
+  set sfxVolume(double value);
 }
 
 /// 아무 소리도 안 내요(테스트, 소리 기능이 없는 곳).
@@ -21,6 +27,10 @@ class SilentSoundPlayer implements SoundPlayer {
   Bgm? current;
   @override
   bool muted = false;
+  @override
+  double musicVolume = 0.55;
+  @override
+  double sfxVolume = 0.75;
 
   @override
   void play(Sfx sfx, {double volume = 1}) {

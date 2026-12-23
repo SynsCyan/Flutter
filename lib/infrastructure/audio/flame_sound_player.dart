@@ -14,8 +14,9 @@ import '../../domain/audio/sound.dart';
 class FlameSoundPlayer implements SoundPlayer {
   FlameSoundPlayer({Random? rng}) : _rng = rng ?? Random();
 
-  static const double sfxVolume = 0.8;
-  static const double bgmVolume = 0.5;
+  // 12/23: 볼륨은 설정 창에서 바꿔요(기본 배경음 55%, 효과음 75%).
+  double _sfxVolume = 0.75;
+  double _musicVolume = 0.55;
 
   final Random _rng;
   bool _muted = false;
@@ -51,7 +52,8 @@ class FlameSoundPlayer implements SoundPlayer {
   void play(Sfx sfx, {double volume = 1}) {
     if (_muted || !_ready) return;
     final path = _pick(sfx.paths);
-    final v = (sfxVolume * volume).clamp(0.0, 1.0);
+    final v = (_sfxVolume * volume).clamp(0.0, 1.0);
+    if (v <= 0.001) return;
     final pool = _pools[path];
     if (pool != null) {
       pool.start(volume: v).catchError((_) => () async {});
@@ -78,7 +80,7 @@ class FlameSoundPlayer implements SoundPlayer {
         // 장면에 들어올 때마다 그 장면 곡 중 하나를 무작위로 골라요.
         // 웹에서는 화면을 한 번 누르기 전엔 소리가 막혀서 실패할 수 있어요.
         // 실패하면 다음 loop 요청 때 다시 틀어요(화면은 매 프레임·누를 때마다 loop를 불러요).
-        FlameAudio.bgm.play(_pick(target.paths), volume: bgmVolume).catchError((_) {
+        FlameAudio.bgm.play(_pick(target.paths), volume: _musicVolume).catchError((_) {
           if (_playing == target) _playing = null;
         });
       }
@@ -92,5 +94,25 @@ class FlameSoundPlayer implements SoundPlayer {
   set muted(bool value) {
     _muted = value;
     _apply();
+  }
+
+  @override
+  double get sfxVolume => _sfxVolume;
+
+  @override
+  set sfxVolume(double value) => _sfxVolume = value.clamp(0.0, 1.0);
+
+  @override
+  double get musicVolume => _musicVolume;
+
+  @override
+  set musicVolume(double value) {
+    final v = value.clamp(0.0, 1.0);
+    if (v == _musicVolume) return;
+    _musicVolume = v;
+    // 지금 틀고 있는 곡의 볼륨도 바로 바꿔요.
+    try {
+      if (_playing != null) FlameAudio.bgm.audioPlayer.setVolume(v).catchError((_) {});
+    } catch (_) {}
   }
 }

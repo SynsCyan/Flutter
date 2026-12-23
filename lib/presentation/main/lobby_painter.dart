@@ -24,9 +24,12 @@ class LobbyLayout {
 }
 
 class LobbyPainter extends CustomPainter {
-  LobbyPainter(this.scene, this.art);
+  LobbyPainter(this.scene, this.art, {this.ambience = true});
   final LobbyScene scene;
   final LobbyImages? art;
+
+  /// 안개·반딧불이 연출(설정 창에서 끌 수 있어요, 12/23)
+  final bool ambience;
 
   static final Paint _pix = Paint()
     ..filterQuality = FilterQuality.none
@@ -103,7 +106,7 @@ class LobbyPainter extends CustomPainter {
     }
     _gate(canvas, s.gateProg, s.selectedId == 'gate' && !s.busy);
     // 문과 묘비 앞을 지나가는 옅은 안개
-    for (var m = 0; m < 4; m++) {
+    for (var m = 0; ambience && m < 4; m++) {
       final drift = ((t * (10 + m * 3.5) + m * 320) % (lobbyW + 340)) - 170;
       final my = 398.0 + (m % 2) * 34;
       canvas.drawRect(
@@ -134,7 +137,7 @@ class LobbyPainter extends CustomPainter {
       _sprite(canvas, sp);
     }
     // 느리게 떠다니는 반딧불이
-    for (final f in _fireflies) {
+    for (final f in ambience ? _fireflies : const <(double, double, double, double, double, double, Color)>[]) {
       final fx = f.$1 + math.sin(t * f.$5 + f.$6) * f.$3;
       final fy = f.$2 + math.cos(t * f.$5 * 1.25 + f.$6) * f.$4;
       final g = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(t * 2.3 + f.$6));

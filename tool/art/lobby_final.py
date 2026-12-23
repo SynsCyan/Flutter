@@ -5,7 +5,7 @@ usage: python3 -I tool/art/lobby_final.py LOBBY_HTML
 - 캐릭터·까마귀 5장(SPRITES 자리 그대로) → assets/ui/lobby/<id>.png
 - 고르면 그리는 둘레: HTML처럼 그림 모양을 8방향으로 4픽셀(바깥)·2픽셀(안쪽) 넓혀 색을 칠해요
   → assets/ui/lobby/<id>_outer.png, <id>_inner.png (사방 PAD픽셀 크게)
-- 화면 위 버튼·영혼 구슬 칸·정보 카드 틀·동작 버튼 → assets/ui/lobby/ui_*.png
+- 화면 위 버튼·영혼 구슬 칸·정보 카드 틀·동작 버튼·설정 창 부품 → assets/ui/lobby/ui_*.png
 """
 import base64
 import io
@@ -23,8 +23,9 @@ s = open(sys.argv[1], encoding="utf-8").read()
 uris = [m.group(1) for m in re.finditer(r"data:image/png;base64,([A-Za-z0-9+/=]+)", s)]
 # HTML 안에 나오는 순서 그대로예요.
 names = ["home", None, "settings", None, "sound", None, "muted", None, "soul_badge", "soul", "pill", "check",
-         "card_gold", "card_cyan", "close", "btn_gold", None, "btn_cyan", None, None, None, None, None, None,
-         None, None, None, "bg", "fox", "retriever", "cat", "bear", "raven"]
+         "card_gold", "card_cyan", "close", "btn_gold", None, "btn_cyan", None,
+         # 12/23 환경 설정 창: 볼륨 막대, 손잡이(배경음 금색·효과음 청록), 켜기/끄기 단추
+         "track", "thumb_gold", None, "thumb_cyan", None, "toggle_off", "toggle_on", "toggle_on_cyan", "bg", "fox", "retriever", "cat", "bear", "raven"]
 assert len(uris) == len(names), len(uris)
 GOLD = ((255, 199, 90), (255, 246, 210))
 CYAN = ((92, 225, 230), (226, 254, 255))
