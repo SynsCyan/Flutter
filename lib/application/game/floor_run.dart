@@ -19,6 +19,7 @@ import '../../domain/game/luck.dart';
 import '../../domain/game/owl_figurine.dart';
 import '../../domain/game/room_layout.dart';
 import '../../domain/game/relic.dart';
+import '../../domain/game/run_summary.dart';
 import '../../domain/game/souls.dart';
 import '../../domain/game/special_rooms.dart';
 import '../../domain/game/tuning.dart';
@@ -66,7 +67,13 @@ class Projectile {
   double travelLeft;
   final double damage;
 
-  Projectile(this.pos, this.velocity, this.travelLeft, this.damage);
+  /// 활 화살이면 true(불꽃 대신 화살 그림으로 그려요, 12/23)
+  final bool arrow;
+
+  /// 맞은 적 둘레에 주는 피해(스태프만, 0이면 없음)
+  final double splash;
+
+  Projectile(this.pos, this.velocity, this.travelLeft, this.damage, {this.arrow = false, this.splash = 0});
 }
 
 class Puddle {
@@ -172,6 +179,9 @@ class FloorRun implements EnemyWorld {
   bool _soulNeedsRelease = false;
   double elapsed = 0;
 
+  /// 쓰러뜨린 적 수(보스 포함). "데모 끝" 화면에 보여 줘요.
+  int kills = 0;
+
   // 함정 방: 무너지는 바닥(칸 번호 → 남은 시간)과 구멍(칸 번호 → 다시 메워질 때까지)
   final Map<int, double> cracking = {};
   final Map<int, double> pits = {};
@@ -197,6 +207,18 @@ class FloorRun implements EnemyWorld {
   // ───────────────────────── 읽기 전용 도우미 ─────────────────────────
 
   CharacterStats get stats => character.stats;
+
+  /// 지금까지의 기록(1층을 깨면 "데모 끝" 화면에 보여 줘요)
+  RunSummary get summary => RunSummary(
+        character: character,
+        seconds: elapsed,
+        kills: kills,
+        soulsLeft: souls.current,
+        soulsMax: souls.max,
+        ashOffered: altar?.ashOffered ?? 0,
+        relics: relics.toList(),
+        traits: traits.toList(),
+      );
 
   double get attackInterval => stats.attackInterval * player.weapon.intervalMultiplier;
   double get attackDamage => stats.attack * player.weapon.damageMultiplier;
@@ -837,7 +859,8 @@ class FloorRun implements EnemyWorld {
       if (w == Weapon.staff && !lantern.spendForFlame()) return;
       p.swingTimer = 0.15;
       sounds.add(w == Weapon.staff ? Sfx.lanternThrow : Sfx.swing);
-      _shoot(w.reachTiles, attackDamage);
+      _shoot(w.reachTiles, attackDamage,
+          arrow: w == Weapon.bow, splash: w == Weapon.staff ? stats.attack * Tuning.staffSplashScale : 0);
       return;
     }
     p.swingTimer = 0.15;
@@ -873,9 +896,9 @@ class FloorRun implements EnemyWorld {
     flameCooldown = Tuning.flameCooldownSeconds;
   }
 
-  void _shoot(double rangeTiles, double damage) {
+  void _shoot(double rangeTiles, double damage, {bool arrow = false, double splash = 0}) {
     final v = player.facing * (Tuning.flameSpeedTilesPerSecond * tileSize);
-    projectiles.add(Projectile(player.pos, v, rangeTiles * tileSize, damage));
+    projectiles.add(Projectile(player.pos, v, rangeTiles * tileSize, damage, arrow: arrow, splash: splash));
   }
 
   void _damageEnemy(Enemy e, double base, double knockback) {
@@ -895,6 +918,16 @@ class FloorRun implements EnemyWorld {
         for (final e in enemies) {
           if (!e.isDead && e.pos.distanceTo(pr.pos) < e.radius + 3) {
             _damageEnemy(e, pr.damage, 3);
+            if (pr.splash > 0) {
+              // 스태프: 맞은 적 둘레 1칸 안의 다른 적도 불에 데요.
+              for (final o in enemies) {
+                if (o == e || o.isDead) continue;
+                if (o.pos.distanceTo(e.pos) <= Tuning.staffSplashTiles * tileSize + o.radius) {
+                  _damageEnemy(o, pr.splash, 2);
+                }
+              }
+              effects.add(Effect(EffectKind.hit, e.pos));
+            }
             gone = true;
             break;
           }
@@ -912,6 +945,7 @@ class FloorRun implements EnemyWorld {
     for (final e in List.of(enemies)) {
       if (!e.isDead) continue;
       enemies.remove(e);
+      kills++;
       _lastKillPos = e.pos;
       effects.add(Effect(EffectKind.smoke, e.pos));
       sounds.add(Sfx.enemyDie);

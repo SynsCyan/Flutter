@@ -90,6 +90,8 @@ class WorldPainter {
     _altarAndStairs(canvas, run, t);
     _frontPass = false;
     for (final p in run.projectiles) {
+      // 활 화살(12/23): 위를 가리키는 화살 그림을 날아가는 쪽으로 돌려요.
+      if (p.arrow && _spr(canvas, 'wpn_arrow', _o(p.pos), rotation: p.velocity.angle + math.pi / 2)) continue;
       // 날아가는 불꽃 3장을 돌려 가며 날아가는 쪽으로 돌려 그려요(12/20).
       final f = ((t * 14).floor() + p.pos.x.round()) % 3;
       if (_spr(canvas, 'fx_bolt_$f', _o(p.pos), rotation: p.velocity.angle)) continue;
@@ -786,7 +788,8 @@ class WorldPainter {
   static void _player(Canvas canvas, FloorRun run, double t) {
     final p = run.player;
     final c = _o(p.pos);
-    if (p.swingTimer > 0) {
+    // 활·스태프는 쏘는 무기라 베기 궤적을 그리지 않아요(12/23 시안님 "칼 휘두르는 모션이 나오네").
+    if (p.swingTimer > 0 && p.weapon.arcDegrees > 0) {
       final w = p.weapon;
       final reach = w.reachTiles * tileSize;
       final sweep = w.arcDegrees * math.pi / 180;

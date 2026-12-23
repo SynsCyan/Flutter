@@ -555,5 +555,5 @@ const Map<String, List<double>> weaponGrips = {
   'staff': [2.5, 15.1],
   'lantern': [2.0, 1.8],
   'torch': [1.5, 7.0],
-  'arrow': [1.0, 6.9],
+  'arrow': [1.5, 6.0],
 };

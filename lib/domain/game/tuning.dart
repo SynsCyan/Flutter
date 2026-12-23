@@ -25,6 +25,12 @@ class Tuning {
 
   // ── 불꽃 던지기(랜턴 원거리) ──
   static const double flameOilCost = 1;
+
+  /// 스태프 불꽃이 적에게 맞으면 둘레 이 칸 안의 다른 적도 피해를 받아요(12/23).
+  static const double staffSplashTiles = 1;
+
+  /// 스태프 둘레 피해 = 캐릭터 공격력 × 이 값(엠버는 0.7)
+  static const double staffSplashScale = 0.7;
   static const double flameDamage = 1;
   static const double flameRangeTiles = 4; // 여우 스태프보다 짧게
   static const double flameSpeedTilesPerSecond = 10;

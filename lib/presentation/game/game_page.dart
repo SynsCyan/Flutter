@@ -1,7 +1,7 @@
 // presentation 계층: 1층 게임 화면 (테스트 버전)
 //
 // Flame 게임 화면 위에 터치 버튼, 미니맵, 제단 창, 올빼미 상점 창, 죽음·클리어 창을 겹쳐 그려요.
-// 동선: 메인 [게임 시작] → 이 화면(1층 무기방) → … → 계단 → 클리어 창 → 홈
+// 동선: 메인 [게임 시작] → 이 화면(1층 무기방) → … → 계단 → "데모 끝" 안내 화면 → 홈
 import 'dart:math';
 
 import 'package:flame/game.dart';
@@ -17,6 +17,7 @@ import '../../domain/game/special_rooms.dart';
 import '../../infrastructure/game/prefs_ash_vault.dart';
 import '../app_routes.dart';
 import '../setting/settings_panel.dart';
+import 'demo_end_panel.dart';
 import 'figurine_painter.dart';
 import 'keyboard_controls.dart';
 import 'hud_panels.dart';
@@ -176,16 +177,7 @@ class _GamePageState extends State<GamePage> {
             ],
           ),
         if (phase == RunPhase.cleared)
-          _Panel(
-            title: '1층 클리어!',
-            message: '테스트 버전은 여기까지예요. 바친 재 ${_run.altar?.ashOffered ?? 0}개는 저장됐어요.'
-                '${_run.traits.isEmpty ? '' : '\n고른 특성: ${_run.traits.map((t) => '${t.koreanName}(${t.description})').join(', ')} · 2층부터 적용돼요.'}',
-            children: [
-              FilledButton(key: const Key('clear_home_button'), onPressed: () => AppRoutes.goHome(context), child: const Text('홈으로')),
-              const SizedBox(height: 8),
-              OutlinedButton(onPressed: _restart, child: const Text('한 판 더')),
-            ],
-          ),
+          DemoEndPanel(run: _run, onHome: () => AppRoutes.goHome(context), onRetry: _restart),
         ]);
       }),
     );

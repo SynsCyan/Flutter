@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../application/game/floor_run.dart';
 import '../../domain/game/floor_map.dart';
 import '../../infrastructure/game/wick_sprites.dart';
+import 'hero_layers.dart';
 import 'mini_map.dart';
 import 'palette.dart';
 
@@ -198,6 +199,7 @@ class LeftHudPanel extends StatelessWidget {
           SizedBox(height: l.gap),
           _WeaponSlot(
               name: run.player.weapon.koreanName,
+              icon: HeroLayers.iconFor(run.player.weapon),
               twoHanded: run.player.weapon.isTwoHanded,
               height: math.min(slot * 1.1, 44)),
           SizedBox(height: l.gap),
@@ -330,7 +332,10 @@ class _WeaponSlot extends StatelessWidget {
   final String name;
   final bool twoHanded;
   final double height;
-  const _WeaponSlot({required this.name, required this.twoHanded, required this.height});
+
+  /// 들고 있는 무기 그림(12/23: 활을 들어도 칼 그림이 나와서 바꿨어요). 없으면 한손·양손 아이콘
+  final String? icon;
+  const _WeaponSlot({required this.name, required this.twoHanded, required this.height, this.icon});
 
   @override
   Widget build(BuildContext context) {
@@ -344,7 +349,7 @@ class _WeaponSlot extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 4),
           // 잼민이 무기 아이콘(12/20) + 이름
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            SpriteBox(twoHanded ? 'weapon_two' : 'weapon_one', size: 20),
+            SpriteBox(icon ?? (twoHanded ? 'weapon_two' : 'weapon_one'), size: 20),
             const SizedBox(width: 3),
             Text(name, style: const TextStyle(color: WickColors.text, fontSize: 12)),
           ]),
@@ -509,6 +514,6 @@ class SpriteBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui.Image? img = WickSprites.current?[name];
     if (img == null) return SizedBox(width: size, height: size);
-    return RawImage(image: img, width: size, height: size, filterQuality: FilterQuality.none);
+    return RawImage(image: img, width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.none);
   }
 }
