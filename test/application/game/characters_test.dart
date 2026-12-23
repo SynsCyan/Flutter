@@ -85,4 +85,9 @@ void main() {
     expect(b.hp, lessThan(EnemyKind.waxBlob.hp));
     expect(far.hp, EnemyKind.waxBlob.hp);
   });
+
+  test('고양이 단검 한 번이면 그을음 쥐(체력 1)를 잡아요', () {
+    final run = FloorRun.start(seed: 3, character: Character.cat);
+    expect(run.attackDamage, greaterThanOrEqualTo(EnemyKind.sootRat.hp));
+  });
 }

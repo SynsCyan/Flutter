@@ -11,7 +11,8 @@ enum Hand { one, two }
 
 enum Weapon {
   oneHandSword('한손검', Hand.one, 1.0, 1.0, reachTiles: 1.5, arcDegrees: 180, knockback: 4),
-  dagger('단검', Hand.one, 0.7, 0.75, reachTiles: 1.0, arcDegrees: 60, knockback: 2),
+  // 12/23: 단검이 너무 짧고 좁아서 거리 1.0 → 1.2칸, 폭 60 → 90도로 넓혔어요(고양이 버프).
+  dagger('단검', Hand.one, 0.7, 0.75, reachTiles: 1.2, arcDegrees: 90, knockback: 2),
   oneHandHammer('한손 망치', Hand.one, 1.5, 1.4, reachTiles: 1.3, arcDegrees: 360, knockback: 10),
   whip('채찍', Hand.one, 0.7, 1.0, reachTiles: 2.0, arcDegrees: 120, knockback: 3),
   scythe('낫', Hand.one, 1.0, 1.4, reachTiles: 1.2, arcDegrees: 360, knockback: 4),
