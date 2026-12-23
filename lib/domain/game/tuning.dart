@@ -71,6 +71,12 @@ class Tuning {
 
   // ── 1층 ──
   static const int floor1Rooms = 8; // 무기방은 빼고 셈
+
+  /// 층마다 방 개수(빈 시작 방은 빼고 셈): 1층 8, 2층 9, 3층 10, 4층 11, 5층 12 (맵 구조 결정 12/19)
+  static int roomsFor(int floor) => floor1Rooms + (floor - 1).clamp(0, 4);
+
+  /// 게임 화면에서 갈 수 있는 마지막 층(12/23 2층 작업 중이라 2). 12/27 테스터 데모는 1로 돌려요.
+  static const int playableFloors = 2;
   static const int floor1FogRooms = 1; // 데모 1층은 안개방 꼭 1개 (사용자 결정 12/18)
   static const double fogChance = 0.5; // 2층부터: 50%로 안개방 1개
 

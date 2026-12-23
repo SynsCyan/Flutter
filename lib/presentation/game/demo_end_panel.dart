@@ -59,7 +59,7 @@ class _DemoEndPanelState extends State<DemoEndPanel> with SingleTickerProviderSt
                   ),
                 ),
               );
-              final info = _Info(summary: s, onHome: widget.onHome, onRetry: widget.onRetry);
+              final info = _Info(summary: s, floor: widget.run.floor, onHome: widget.onHome, onRetry: widget.onRetry);
               return Center(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -87,7 +87,8 @@ class _Info extends StatelessWidget {
   final RunSummary summary;
   final VoidCallback onHome;
   final VoidCallback onRetry;
-  const _Info({required this.summary, required this.onHome, required this.onRetry});
+  const _Info({required this.summary, required this.floor, required this.onHome, required this.onRetry});
+  final int floor;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +108,7 @@ class _Info extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text('1층을 지켜 냈어요',
+        Text('$floor층을 지켜 냈어요',
             style: TextStyle(color: _DemoEndPanelState._gold, fontSize: 24, fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
         const Text('WICK 데모는 여기까지예요. 끝까지 해 주셔서 고마워요.',

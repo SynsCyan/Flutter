@@ -119,7 +119,14 @@ class FloatingText {
 
 class FloorRun implements EnemyWorld {
   final Character character;
-  final FloorMap map;
+  /// 지금 층의 지도. 계단으로 내려가면 새 지도로 바꿔요(12/23 2층).
+  FloorMap map;
+
+  /// 지금 몇 층인지(1부터)
+  int floor = 1;
+
+  /// 이 판의 마지막 층. 이 층의 계단에 들어가면 끝("데모 끝" 화면)이에요.
+  int lastFloor = 1;
   @override
   final Random rng;
   final Lantern lantern = Lantern();
@@ -224,9 +231,10 @@ class FloorRun implements EnemyWorld {
     void Function(int amount)? onAshOffered,
     // 12/23: 게임 화면은 무기 선택 화면으로 시작해요(true). 규칙 시험은 받침대가 있는 예전 무기방으로 바로 시작해요.
     bool weaponSelect = false,
+    int lastFloor = 1,
   }) {
     final map = FloorGenerator.generate(seed: seed);
-    final run = FloorRun._(character, map, Random(seed), onAshOffered);
+    final run = FloorRun._(character, map, Random(seed), onAshOffered)..lastFloor = lastFloor;
     run.player = Player(Vec.zero, character.startWeapon);
     if (weaponSelect) {
       // 12/23: 무기방 받침대 대신 무기 선택 화면에서 골라요(시안님 스케치).
@@ -268,7 +276,8 @@ class FloorRun implements EnemyWorld {
 
   double get visionRadiusPx => lantern.visionTiles * tileSize;
 
-  Vec? get pedestalPos => room.type == RoomType.weapon ? _featurePos : null;
+  // 무기 선택 화면으로 시작한 판(12/23)은 받침대가 없어요.
+  Vec? get pedestalPos => room.type == RoomType.weapon && weaponChoices.isEmpty ? _featurePos : null;
 
   Vec get _featurePos {
     final f = RoomLayout.smallRoomFeatureTile();
@@ -440,8 +449,29 @@ class FloorRun implements EnemyWorld {
     final s = stairsPos;
     if (s != null &&
         (s.distanceTo(p.pos) < tileSize * 0.7 || _touchesDoor(p.pos, Dir.up, layout.stairsDoorTile, input.move))) {
-      phase = RunPhase.cleared;
+      if (floor < lastFloor) {
+        _goDownstairs();
+      } else {
+        phase = RunPhase.cleared;
+      }
     }
+  }
+
+  /// 계단 문 → 다음 층(12/23). 새 지도의 빈 시작 방 한가운데에서 시작해요.
+  /// 무기·유물·특성·영혼·기름·들고 있는 재는 그대로 가져가요.
+  void _goDownstairs() {
+    floor++;
+    map = FloorGenerator.generate(seed: map.seed * 31 + floor * 1013, floor: floor, rooms: Tuning.roomsFor(floor));
+    altar = null;
+    altarPos = null;
+    stairsOpenedAt = null;
+    shopRelic = null;
+    shopRelicSold = false;
+    guardReady = character.blocksFirstHit; // 곰 방패는 층마다 다시 생겨요(기획서)
+    texts.clear(); // 1층 방에 떠 있던 글자는 지워요
+    sounds.add(Sfx.stairsOpen);
+    _enterRoom(map.start, null);
+    texts.add(FloatingText('$floor층', player.pos - const Vec(0, 20), ttl: 2.5));
   }
 
   /// 문 칸 안에 들어갔거나, 문 쪽으로 밀면서 문 옆 벽에 붙어 있으면 문으로 쳐요.

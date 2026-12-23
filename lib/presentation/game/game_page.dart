@@ -72,6 +72,7 @@ class _GamePageState extends State<GamePage> {
           character: widget.character ?? Character.retriever,
           onAshOffered: (n) => _vault.add(n),
           weaponSelect: true,
+          lastFloor: Tuning.playableFloors,
         );
     _game = WickGame(run: _run, input: _input);
     _game.phase.addListener(() {

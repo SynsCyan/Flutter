@@ -94,7 +94,7 @@ class _WeaponSelectPanelState extends State<WeaponSelectPanel> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text('무기 선택', key: const Key('weapon_select_title'), style: _ts(17 * u, _goldSoft, bold: true)),
                   SizedBox(height: 2 * u),
-                  Text('들고 갈 무기를 하나 골라요. 1층 안에서는 바꿀 수 없어요.', style: _ts(10.5 * u, _muted)),
+                  Text('들고 갈 무기를 하나 골라요. 이번 판 동안은 바꿀 수 없어요.', style: _ts(10.5 * u, _muted)),
                   SizedBox(height: 8 * u),
                   for (final wpn in run.weaponChoices)
                     Expanded(

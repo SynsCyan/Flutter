@@ -1,4 +1,4 @@
-// domain 계층: 방 장식(올빼미 상점방·보물방)
+// domain 계층: 방 장식(올빼미 상점방·보물방·빈 시작 방)
 //
 // 12/20 후기 "상점방과 보물방이 너무 휑해"에 맞춰 잼민이 장식 시트(12종씩)를 방에 놓아요.
 // 자리는 픽셀 좌표예요(방 19×11칸, 한 칸 16픽셀). 가운데 가로줄(y 80~96)과
@@ -58,9 +58,25 @@ class RoomDecor {
     RoomDecor('decor_tr_coins_small', 256, 150, flat: true),
   ];
 
+  /// 빈 시작 방(바둑판 한가운데, 12/23 시안님 "시작방도 새로 만들어야겠네").
+  /// 잼민이 시작 방 그림이 오기 전까지 지금 있는 장식으로 쉼터처럼 꾸며요: 가운데 양탄자,
+  /// 네 구석 기둥, 길 양옆 화로 넷. 문이 어느 쪽에 있어도 가운데 십자 길은 비워 둬요.
+  static const List<RoomDecor> start = [
+    RoomDecor('decor_tr_rug', 152, 87, flat: true),
+    RoomDecor('decor_tr_pillar', 28, 42, blockWidth: 12),
+    RoomDecor('decor_tr_pillar', 276, 42, blockWidth: 12),
+    RoomDecor('decor_tr_pillar', 28, 160, blockWidth: 12),
+    RoomDecor('decor_tr_pillar', 276, 160, blockWidth: 12),
+    RoomDecor('decor_tr_brazier', 110, 66, blockWidth: 10),
+    RoomDecor('decor_tr_brazier', 194, 66, blockWidth: 10),
+    RoomDecor('decor_tr_brazier', 110, 132, blockWidth: 10),
+    RoomDecor('decor_tr_brazier', 194, 132, blockWidth: 10),
+  ];
+
   static List<RoomDecor> forRoom(RoomType type) => switch (type) {
         RoomType.owlShop => owlShop,
         RoomType.treasure => treasure,
+        RoomType.start => start,
         _ => const [],
       };
 }
