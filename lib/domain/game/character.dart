@@ -42,11 +42,12 @@ enum Character {
   ),
 
   /// 실크: 도적. 회피 키가 옆걸음 대신 2칸 구르기예요.
+  /// 12/23 시안님 "고양이 공격을 버프": 공격력 1 → 1.5. 단검(×0.7)으로 한 번에 1.05라 쥐를 한 방에 잡아요.
   cat(
     '하얀 샴고양이',
     'silk',
     '실크',
-    CharacterStats(souls: 3, attack: 1, attackInterval: 0.3, moveTilesPerSecond: 4.8, luck: 3),
+    CharacterStats(souls: 3, attack: 1.5, attackInterval: 0.3, moveTilesPerSecond: 4.8, luck: 3),
     startWeapon: Weapon.dagger,
     weaponRoomOffer: Weapon.bow,
     dodgeTiles: 2,

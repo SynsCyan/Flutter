@@ -196,6 +196,17 @@ for r, row in enumerate(WEAPONS):
             g = (piece.shape[1] / 2, piece.shape[0] * 0.8)
         wgrip[name] = (round(g[0] * tw / piece.shape[1], 1), round(g[1] * th / piece.shape[0], 1))
 
+# 화살: 잼민이 그림의 가는 화살대가 줄이면서 사라져서(12/23 시안님 후기), 점으로 직접 그려요.
+H, S, F = (214, 214, 236, 255), (139, 94, 60, 255), (196, 72, 64, 255)
+ARROW = [".H.", "HHH", ".H.", ".S.", ".S.", ".S.", ".S.", ".S.", ".S.", "FSF", "F.F"]
+arrow = Image.new("RGBA", (3, len(ARROW)), (0, 0, 0, 0))
+for y, row in enumerate(ARROW):
+    for x, ch in enumerate(row):
+        if ch != ".":
+            arrow.putpixel((x, y), {"H": H, "S": S, "F": F}[ch])
+arrow.save(os.path.join(OUT, "wpn_arrow.png"))
+wgrip["arrow"] = (1.5, 6.0)
+
 # ───────── Dart 상수 ─────────
 lines = [
     "// infrastructure 계층: 캐릭터·무기 겹쳐 그리기에 쓰는 손 위치 표.",

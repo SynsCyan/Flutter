@@ -67,7 +67,13 @@ class Projectile {
   double travelLeft;
   final double damage;
 
-  Projectile(this.pos, this.velocity, this.travelLeft, this.damage);
+  /// 활 화살이면 true(불꽃 대신 화살 그림으로 그려요, 12/23)
+  final bool arrow;
+
+  /// 맞은 적 둘레에 주는 피해(스태프만, 0이면 없음)
+  final double splash;
+
+  Projectile(this.pos, this.velocity, this.travelLeft, this.damage, {this.arrow = false, this.splash = 0});
 }
 
 class Puddle {
@@ -853,7 +859,8 @@ class FloorRun implements EnemyWorld {
       if (w == Weapon.staff && !lantern.spendForFlame()) return;
       p.swingTimer = 0.15;
       sounds.add(w == Weapon.staff ? Sfx.lanternThrow : Sfx.swing);
-      _shoot(w.reachTiles, attackDamage);
+      _shoot(w.reachTiles, attackDamage,
+          arrow: w == Weapon.bow, splash: w == Weapon.staff ? stats.attack * Tuning.staffSplashScale : 0);
       return;
     }
     p.swingTimer = 0.15;
@@ -889,9 +896,9 @@ class FloorRun implements EnemyWorld {
     flameCooldown = Tuning.flameCooldownSeconds;
   }
 
-  void _shoot(double rangeTiles, double damage) {
+  void _shoot(double rangeTiles, double damage, {bool arrow = false, double splash = 0}) {
     final v = player.facing * (Tuning.flameSpeedTilesPerSecond * tileSize);
-    projectiles.add(Projectile(player.pos, v, rangeTiles * tileSize, damage));
+    projectiles.add(Projectile(player.pos, v, rangeTiles * tileSize, damage, arrow: arrow, splash: splash));
   }
 
   void _damageEnemy(Enemy e, double base, double knockback) {
@@ -911,6 +918,16 @@ class FloorRun implements EnemyWorld {
         for (final e in enemies) {
           if (!e.isDead && e.pos.distanceTo(pr.pos) < e.radius + 3) {
             _damageEnemy(e, pr.damage, 3);
+            if (pr.splash > 0) {
+              // 스태프: 맞은 적 둘레 1칸 안의 다른 적도 불에 데요.
+              for (final o in enemies) {
+                if (o == e || o.isDead) continue;
+                if (o.pos.distanceTo(e.pos) <= Tuning.staffSplashTiles * tileSize + o.radius) {
+                  _damageEnemy(o, pr.splash, 2);
+                }
+              }
+              effects.add(Effect(EffectKind.hit, e.pos));
+            }
             gone = true;
             break;
           }
