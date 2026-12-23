@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hello_world/application/setting/setting_service.dart';
 import 'package:hello_world/presentation/app_routes.dart';
 import 'package:hello_world/presentation/game/game_page.dart';
 import 'package:hello_world/presentation/intro/intro_screen.dart';
@@ -6,7 +7,6 @@ import 'package:hello_world/presentation/main/lobby_hotspots.dart';
 import 'package:hello_world/presentation/main/lobby_painter.dart';
 import 'package:hello_world/presentation/main/main_page.dart';
 import 'package:hello_world/presentation/raven_merchant/raven_merchant_page.dart';
-import 'package:hello_world/presentation/setting/setting_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 메인(로비)은 불꽃이 계속 움직여서 pumpAndSettle 대신 시간을 정해 기다려요.
@@ -64,11 +64,25 @@ void main() {
     expect(find.byType(MainPage), findsOneWidget);
   });
 
-  testWidgets('톱니바퀴를 누르면 설정으로 가요', (tester) async {
+  testWidgets('톱니바퀴를 누르면 그 자리에 환경 설정 창이 뜨고, 연출을 끄면 로비 안개·반딧불이가 멈춰요', (tester) async {
+    SettingService.current = SettingService();
+    addTearDown(() => SettingService.current = SettingService());
     await openMain(tester);
     await tapArt(tester, lobbySettingButton.center);
-    await wait(tester);
-    expect(find.byType(SettingPage), findsOneWidget);
+    expect(find.byKey(const Key('settings_panel')), findsOneWidget);
+    expect(find.byType(MainPage), findsOneWidget, reason: '다른 화면으로 가지 않아요');
+    await tester.tap(find.descendant(of: find.byKey(const Key('settings_ambience')), matching: find.byType(GestureDetector)));
+    await wait(tester, 100);
+    expect(SettingService.current.value.ambience, isFalse);
+    final painter = tester.widget<CustomPaint>(find.descendant(
+        of: find.byKey(const Key('lobby_touch_area')), matching: find.byType(CustomPaint))).painter as LobbyPainter;
+    expect(painter.ambience, isFalse);
+    // 로비 소리 단추와 설정 창 [소리]는 같은 값이에요.
+    await tapArt(tester, lobbySoundButton.center);
+    expect(SettingService.current.value.soundOn, isFalse);
+    await tester.tap(find.byKey(const Key('settings_close')));
+    await wait(tester, 100);
+    expect(find.byKey(const Key('settings_panel')), findsNothing);
   });
 
   testWidgets('집 그림을 누르면 인트로로 가요', (tester) async {

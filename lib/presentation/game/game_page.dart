@@ -16,6 +16,7 @@ import '../../domain/game/tuning.dart';
 import '../../domain/game/special_rooms.dart';
 import '../../infrastructure/game/prefs_ash_vault.dart';
 import '../app_routes.dart';
+import '../setting/settings_panel.dart';
 import 'demo_end_panel.dart';
 import 'figurine_painter.dart';
 import 'keyboard_controls.dart';
@@ -52,6 +53,9 @@ class _GamePageState extends State<GamePage> {
   late WickGame _game;
   bool _paused = false;
 
+  /// 멈춤 창에서 연 환경 설정 창(12/23)
+  bool _settingsOpen = false;
+
   @override
   void initState() {
     super.initState();
@@ -78,6 +82,7 @@ class _GamePageState extends State<GamePage> {
   void _togglePause() {
     setState(() {
       _paused = !_paused;
+      _settingsOpen = false;
       _input.clear();
       _paused ? _game.pauseEngine() : _game.resumeEngine();
     });
@@ -121,6 +126,11 @@ class _GamePageState extends State<GamePage> {
             children: [
               FilledButton(key: const Key('resume_button'), onPressed: _togglePause, child: const Text('계속하기')),
               const SizedBox(height: 8),
+              OutlinedButton(
+                  key: const Key('pause_settings_button'),
+                  onPressed: () => setState(() => _settingsOpen = true),
+                  child: const Text('환경 설정')),
+              const SizedBox(height: 8),
               OutlinedButton(onPressed: () => AppRoutes.goHome(context), child: const Text('홈으로')),
               const SizedBox(height: 12),
               const Text(KeyboardControls.help,
@@ -128,6 +138,21 @@ class _GamePageState extends State<GamePage> {
                   textAlign: TextAlign.center,
                   style: TextStyle(color: WickColors.text, fontSize: 11)),
             ],
+          ),
+        if (_paused && _settingsOpen)
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: () => setState(() => _settingsOpen = false),
+              child: ColoredBox(
+                color: const Color(0x66000000),
+                child: Center(
+                  child: GestureDetector(
+                    onTap: () {}, // 창 안을 눌러도 닫히지 않게
+                    child: SettingsPanel(onClose: () => setState(() => _settingsOpen = false)),
+                  ),
+                ),
+              ),
+            ),
           ),
         if (phase == RunPhase.altarMenu)
           _AltarPanel(run: _run, onChanged: () => setState(() {}), onClose: () {

@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'application/audio/sound_player.dart';
+import 'application/setting/setting_service.dart';
 import 'infrastructure/audio/flame_sound_player.dart';
+import 'infrastructure/setting/prefs_setting_store.dart';
 import 'presentation/app_routes.dart';
 
 void main() {
@@ -18,6 +20,8 @@ void main() {
   final sound = FlameSoundPlayer();
   Sounds.current = sound;
   sound.preload();
+  // 환경 설정(12/23): 저장해 둔 소리·볼륨·연출 설정을 읽어서 바로 적용해요.
+  SettingService.current = SettingService(store: PrefsSettingStore())..load();
   runApp(const WickApp());
 }
 
