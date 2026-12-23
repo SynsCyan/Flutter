@@ -60,6 +60,8 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: GamePage(seed: 7, vault: MemoryAshVault())));
     await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('weapon_start_button'))); // 무기 선택 화면 → 1층(12/23)
+    await tester.pump(const Duration(milliseconds: 100));
     final state = tester.state(find.byType(GamePage)) as dynamic;
     final startX = state.run.player.pos.x as double;
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
@@ -80,6 +82,8 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: GamePage(seed: 7, vault: MemoryAshVault())));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('weapon_start_button'))); // 무기 선택 화면 → 1층(12/23)
     await tester.pump(const Duration(milliseconds: 100));
     await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);

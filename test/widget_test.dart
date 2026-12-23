@@ -60,6 +60,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.byType(GamePage), findsOneWidget);
+    // 무기 선택 화면(12/23)에서 [진행]
+    expect(find.byKey(const Key('weapon_select_title')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('weapon_start_button')));
+    await tester.pump(const Duration(milliseconds: 100));
 
     // 게임은 계속 움직여서 pumpAndSettle 대신 pump를 써요.
     await tester.tap(find.byKey(const Key('pause_button')));

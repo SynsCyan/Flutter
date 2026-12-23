@@ -25,6 +25,8 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: GamePage(seed: 7, vault: MemoryAshVault())));
     await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('weapon_start_button'))); // 무기 선택 화면 → 1층(12/23)
+    await tester.pump(const Duration(milliseconds: 100));
     for (final k in ['attack_button', 'lantern_button', 'special_button', 'pause_button', 'joystick_area']) {
       expect(find.byKey(Key(k)), findsOneWidget, reason: k);
     }

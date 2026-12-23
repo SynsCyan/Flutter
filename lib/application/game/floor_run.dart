@@ -20,13 +20,15 @@ import '../../domain/game/owl_figurine.dart';
 import '../../domain/game/room_layout.dart';
 import '../../domain/game/relic.dart';
 import '../../domain/game/run_summary.dart';
+import '../../domain/game/weapon_info.dart';
 import '../../domain/game/souls.dart';
 import '../../domain/game/special_rooms.dart';
 import '../../domain/game/tuning.dart';
 import '../../domain/game/weapon.dart';
 import 'game_input.dart';
 
-enum RunPhase { playing, altarMenu, shopMenu, dead, cleared }
+/// weaponSelect: 1층 무기방(지도 밖)에서 무기를 고르는 화면(12/23 시안님 스케치). [진행]을 누르면 playing.
+enum RunPhase { weaponSelect, playing, altarMenu, shopMenu, dead, cleared }
 
 /// 특수키로 쓸 수 있는 물건.
 enum Interactable { pedestal, altar, chest, spring, owl }
@@ -149,6 +151,25 @@ class FloorRun implements EnemyWorld {
 
   Weapon? pedestalWeapon;
 
+  /// 무기 선택 화면에서 고를 수 있는 무기(12/23)
+  List<Weapon> weaponChoices = const [];
+
+  /// 무기 선택 화면에서 무기를 바꿔 들어요. 고르는 동안만 돼요.
+  bool chooseWeapon(Weapon w) {
+    if (phase != RunPhase.weaponSelect || !weaponChoices.contains(w)) return false;
+    player.weapon = w;
+    sounds.add(Sfx.pickup);
+    return true;
+  }
+
+  /// [진행]: 무기방 문을 지나 1층 바둑판 한가운데 빈 시작 방에서 시작해요.
+  void startWithWeapon() {
+    if (phase != RunPhase.weaponSelect) return;
+    phase = RunPhase.playing;
+    sounds.add(Sfx.doorsOpen);
+    _enterRoom(map.start, null);
+  }
+
   /// 1층 무기방: 지도 밖 시작 화면이에요(맵 구조 결정 12/19). 미니맵에 안 나오고,
   /// 출구(위쪽 문) 하나로 바둑판 한가운데의 빈 시작 방에 들어가요.
   final RoomNode weaponRoom = RoomNode(const Cell(-1, -1), RoomType.weapon)..doors.add(Dir.up);
@@ -201,13 +222,26 @@ class FloorRun implements EnemyWorld {
     required int seed,
     Character character = Character.retriever,
     void Function(int amount)? onAshOffered,
+    // 12/23: 게임 화면은 무기 선택 화면으로 시작해요(true). 규칙 시험은 받침대가 있는 예전 무기방으로 바로 시작해요.
+    bool weaponSelect = false,
   }) {
     final map = FloorGenerator.generate(seed: seed);
     final run = FloorRun._(character, map, Random(seed), onAshOffered);
-    run.pedestalWeapon = character.weaponRoomOffer;
     run.player = Player(Vec.zero, character.startWeapon);
+    if (weaponSelect) {
+      // 12/23: 무기방 받침대 대신 무기 선택 화면에서 골라요(시안님 스케치).
+      run.weaponChoices = WeaponInfo.choicesFor(character, Random(seed ^ 0x5eed));
+    } else {
+      run.pedestalWeapon = character.weaponRoomOffer;
+    }
     run.guardReady = character.blocksFirstHit;
     run._enterRoom(run.weaponRoom, null);
+    if (weaponSelect) {
+      // 선택 화면 오른쪽에 주인공이 보이게, 방 오른쪽에 세워 둬요.
+      run.player.pos = Vec(run.layout.pixelWidth * 0.68, run.layout.pixelHeight * 0.58);
+      run.player.facing = const Vec(0, 1);
+      run.phase = RunPhase.weaponSelect;
+    }
     return run;
   }
 

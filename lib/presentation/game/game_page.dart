@@ -24,6 +24,7 @@ import 'hud_panels.dart';
 import '../shop/shop_screen.dart';
 import 'palette.dart';
 import 'touch_controls.dart';
+import 'weapon_select_panel.dart';
 import 'wick_game.dart';
 
 class GamePage extends StatefulWidget {
@@ -70,6 +71,7 @@ class _GamePageState extends State<GamePage> {
           seed: seed ?? Random().nextInt(1 << 30),
           character: widget.character ?? Character.retriever,
           onAshOffered: (n) => _vault.add(n),
+          weaponSelect: true,
         );
     _game = WickGame(run: _run, input: _input);
     _game.phase.addListener(() {
@@ -152,6 +154,18 @@ class _GamePageState extends State<GamePage> {
                   ),
                 ),
               ),
+            ),
+          ),
+        if (phase == RunPhase.weaponSelect)
+          Positioned.fill(
+            child: WeaponSelectPanel(
+              run: _run,
+              onChanged: () => setState(() {}),
+              onStart: () {
+                _run.startWithWeapon();
+                _game.phase.value = _run.phase;
+                setState(() {});
+              },
             ),
           ),
         if (phase == RunPhase.altarMenu)
