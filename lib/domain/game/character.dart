@@ -25,6 +25,7 @@ enum Character {
   retriever(
     '골든리트리버',
     'lumen',
+    '루멘',
     CharacterStats(souls: 5, attack: 1, attackInterval: 0.4, moveTilesPerSecond: 4, luck: 1),
     startWeapon: Weapon.oneHandSword,
     weaponRoomOffer: Weapon.twoHandSword,
@@ -34,6 +35,7 @@ enum Character {
   fox(
     '붉은 여우',
     'ember',
+    '엠버',
     CharacterStats(souls: 4, attack: 1, attackInterval: 0.5, moveTilesPerSecond: 4, luck: 2),
     startWeapon: Weapon.staff,
     weaponRoomOffer: Weapon.whip,
@@ -44,6 +46,7 @@ enum Character {
   cat(
     '하얀 샴고양이',
     'silk',
+    '실크',
     CharacterStats(souls: 3, attack: 1.5, attackInterval: 0.3, moveTilesPerSecond: 4.8, luck: 3),
     startWeapon: Weapon.dagger,
     weaponRoomOffer: Weapon.bow,
@@ -54,6 +57,7 @@ enum Character {
   bear(
     '흑곰',
     'bern',
+    '베른',
     CharacterStats(souls: 7, attack: 2, attackInterval: 0.6, moveTilesPerSecond: 3.4, luck: 0),
     startWeapon: Weapon.oneHandHammer,
     weaponRoomOffer: Weapon.greatAxe,
@@ -61,6 +65,9 @@ enum Character {
   );
 
   final String koreanName;
+
+  /// 캐릭터 이름(12/20 시안님 결정): 루멘·엠버·실크·베른
+  final String heroName;
 
   /// 그림 이름(layer_<이름>_<자세>.png)
   final String spriteName;
@@ -79,6 +86,7 @@ enum Character {
   const Character(
     this.koreanName,
     this.spriteName,
+    this.heroName,
     this.stats, {
     required this.startWeapon,
     required this.weaponRoomOffer,

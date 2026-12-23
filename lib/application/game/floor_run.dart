@@ -19,6 +19,7 @@ import '../../domain/game/luck.dart';
 import '../../domain/game/owl_figurine.dart';
 import '../../domain/game/room_layout.dart';
 import '../../domain/game/relic.dart';
+import '../../domain/game/run_summary.dart';
 import '../../domain/game/souls.dart';
 import '../../domain/game/special_rooms.dart';
 import '../../domain/game/tuning.dart';
@@ -178,6 +179,9 @@ class FloorRun implements EnemyWorld {
   bool _soulNeedsRelease = false;
   double elapsed = 0;
 
+  /// 쓰러뜨린 적 수(보스 포함). "데모 끝" 화면에 보여 줘요.
+  int kills = 0;
+
   // 함정 방: 무너지는 바닥(칸 번호 → 남은 시간)과 구멍(칸 번호 → 다시 메워질 때까지)
   final Map<int, double> cracking = {};
   final Map<int, double> pits = {};
@@ -203,6 +207,18 @@ class FloorRun implements EnemyWorld {
   // ───────────────────────── 읽기 전용 도우미 ─────────────────────────
 
   CharacterStats get stats => character.stats;
+
+  /// 지금까지의 기록(1층을 깨면 "데모 끝" 화면에 보여 줘요)
+  RunSummary get summary => RunSummary(
+        character: character,
+        seconds: elapsed,
+        kills: kills,
+        soulsLeft: souls.current,
+        soulsMax: souls.max,
+        ashOffered: altar?.ashOffered ?? 0,
+        relics: relics.toList(),
+        traits: traits.toList(),
+      );
 
   double get attackInterval => stats.attackInterval * player.weapon.intervalMultiplier;
   double get attackDamage => stats.attack * player.weapon.damageMultiplier;
@@ -929,6 +945,7 @@ class FloorRun implements EnemyWorld {
     for (final e in List.of(enemies)) {
       if (!e.isDead) continue;
       enemies.remove(e);
+      kills++;
       _lastKillPos = e.pos;
       effects.add(Effect(EffectKind.smoke, e.pos));
       sounds.add(Sfx.enemyDie);
