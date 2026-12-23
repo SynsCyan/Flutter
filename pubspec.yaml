@@ -20,6 +20,7 @@ flutter:
     - assets/sprites/
     - assets/ui/
     - assets/ui/shop/
+    - assets/ui/weapon_select/
     - assets/ui/hud/
     - assets/ui/lobby/
     - assets/ui/intro/
