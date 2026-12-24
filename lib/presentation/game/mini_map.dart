@@ -1,6 +1,7 @@
 // presentation 계층: 오른쪽 위 작은 층 지도(미니맵)
 //
 // 지금 있는 방을 늘 가운데에 두고, 방을 옮기면 지도가 부드럽게 따라 움직여요(12/21 시안님 요청).
+// 1층 무기방은 지도 밖 시작 화면이라 미니맵에 안 나와요(맵 구조 결정 12/19).
 // 틀 밖으로 나가는 방은 잘라서 안 보여요.
 // 가 본 방과, 정리한 방의 옆방 자리를 보여요. 등불 기름이 70 이상이면 지금 방의 옆방 종류까지 미리 보여요.
 // 방 안의 작은 네모 색: 빨강 보스방, 노랑 보물방, 청록 올빼미 상점방, 주황 함정 방, 보라 안개 방.
@@ -28,7 +29,11 @@ class _MiniMapState extends State<MiniMap> {
   Offset? _focus;
   final Stopwatch _clock = Stopwatch()..start();
 
-  Offset _target() => Offset(widget.run.room.cell.x + 0.5, widget.run.room.cell.y + 0.5);
+  // 1층 무기방은 지도 밖이라(맵 구조 결정 12/19) 그동안은 바둑판 한가운데(빈 시작 방 자리)를 보여 줘요.
+  Offset _target() {
+    final c = widget.run.onMap ? widget.run.room.cell : FloorMap.startCell;
+    return Offset(c.x + 0.5, c.y + 0.5);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +77,7 @@ class _MiniMapPainter extends CustomPainter {
         }
       }
     }
-    if (peek) {
+    if (peek && run.onMap) {
       for (final d in run.room.doors) {
         shown.add(run.room.cell.step(d));
       }

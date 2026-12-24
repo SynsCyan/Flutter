@@ -11,11 +11,15 @@ void main() {
     expect(a.boss.cell, b.boss.cell);
   });
 
-  test('시드 200개: 방 9개(무기방+8), 모두 이어짐, 보스는 먼 막다른 방', () {
+  test('시드 200개: 방 9개(빈 시작 방+8), 모두 이어짐, 보스는 먼 막다른 방', () {
     for (var seed = 0; seed < 200; seed++) {
       final m = FloorGenerator.generate(seed: seed);
       expect(m.rooms.length, 9, reason: 'seed $seed');
-      expect(m.start.type, RoomType.weapon);
+      expect(m.start.type, RoomType.start, reason: '무기방은 지도 밖 시작 화면이에요');
+      for (final t in [RoomType.boss, RoomType.treasure, RoomType.owlShop]) {
+        final r = m.rooms.values.firstWhere((r) => r.type == t);
+        expect(r.doors.length, 1, reason: 'seed $seed: $t 입구는 1개');
+      }
       expect(m.isFullyConnected, isTrue);
       final bosses = m.rooms.values.where((r) => r.type == RoomType.boss);
       expect(bosses.length, 1);
@@ -41,7 +45,8 @@ void main() {
     for (var seed = 0; seed < 200; seed++) {
       final m = FloorGenerator.generate(seed: seed);
       int count(RoomType t) => m.rooms.values.where((r) => r.type == t).length;
-      expect(count(RoomType.weapon), 1, reason: 'seed $seed');
+      expect(count(RoomType.weapon), 0, reason: 'seed $seed: 무기방은 지도 밖');
+      expect(count(RoomType.start), 1);
       expect(count(RoomType.boss), 1);
       expect(count(RoomType.treasure), 1);
       expect(count(RoomType.owlShop), 1);
@@ -92,9 +97,13 @@ void main() {
     expect(t.spawns, isEmpty);
   });
 
-  test('방 크기: 모든 방이 19×11, 화면(320×180) 한 장 안에 들어가요', () {
+  test('방 크기: 보스방만 38×11(화면 두 장), 나머지는 19×11로 화면 한 장', () {
     for (final t in RoomType.values) {
       final s = RoomLayout.sizeFor(t);
+      if (t == RoomType.boss) {
+        expect(s, (w: 38, h: 11));
+        continue;
+      }
       expect(s, (w: 19, h: 11), reason: '$t');
       expect(s.w * 16, lessThanOrEqualTo(320));
       expect(s.h * 16, lessThanOrEqualTo(180));
@@ -114,8 +123,9 @@ void main() {
         expect(t[y][9], isNot('G'));
       }
     }
+    expect(RoomLayout.bossTemplate.length, 11);
     for (final row in RoomLayout.bossTemplate) {
-      expect(row.length, 19);
+      expect(row.length, 38);
     }
   });
 

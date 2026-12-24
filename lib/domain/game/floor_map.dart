@@ -1,6 +1,7 @@
 // domain 계층: 층 지도와 지도 만들기(절차적 생성)
 //
-// 7×7 바둑판 한가운데(3,3)에 시작 방(1층은 무기방)을 놓고,
+// 7×7 바둑판 한가운데(3,3)에 빈 시작 방을 놓고(모든 층 같음),
+// 1층 무기방은 지도 밖 시작 화면이에요(맵 구조 결정 12/19). 무기방 문을 지나면 이 빈 시작 방에서 시작해요.
 // 이미 있는 방에서 위·아래·왼쪽·오른쪽으로 한 칸씩 무작위로 뻗으며 방을 붙여요.
 // 방이 정해진 수가 되면 멈추고, 시작 방에서 가장 먼 막다른 방을 보스방으로 정해요.
 //
@@ -14,7 +15,8 @@ import 'special_rooms.dart';
 import 'tuning.dart';
 
 enum RoomType {
-  weapon('무기방'),
+  weapon('무기방'), // 지도 밖 시작 화면(미니맵에 안 나와요)
+  start('시작 방'), // 바둑판 한가운데의 빈 방
   graveyard('묘지 방'),
   boss('보스방'),
   treasure('보물방'),
@@ -27,7 +29,7 @@ enum RoomType {
 
   /// 전투 방은 모두 어두워요. 싸움이 없는 무기방·보물방·상점방은 밝아요.
   bool get isDark => switch (this) {
-        RoomType.weapon || RoomType.treasure || RoomType.owlShop => false,
+        RoomType.weapon || RoomType.start || RoomType.treasure || RoomType.owlShop => false,
         _ => true,
       };
 
@@ -115,10 +117,11 @@ class FloorMap {
 class FloorGenerator {
   FloorGenerator._();
 
-  /// [rooms]는 시작 방(무기방)을 뺀 방 개수예요. 1층 기본값 8개.
+  /// [rooms]는 빈 시작 방을 뺀 방 개수예요. 1층 기본값 8개.
   ///
-  /// - 시작 방 = 무기방(1층), 가장 먼 막다른 방 = 보스방
-  /// - 매 층 꼭 나오는 방: 보물방·올빼미 상점방·함정 방 (보물방·상점방은 막다른 방을 먼저 써요)
+  /// - 한가운데 = 빈 시작 방(모든 층), 가장 먼 막다른 방 = 보스방
+  /// - 매 층 꼭 나오는 방: 보물방·올빼미 상점방·함정 방
+  /// - 보물방·상점방·보스방은 입구가 1개(막다른 방)예요(결정 12/19). 막다른 방이 3개보다 적으면 다시 만들어요.
   /// - 짙은 안개 방: 데모 1층은 꼭 1개, 2층부터는 50%로 1개
   /// - 나머지 = 묘지 방
   /// 예) 1층 8개 = 보스·보물·상점·함정·안개 + 묘지 3개
@@ -147,20 +150,9 @@ class FloorGenerator {
   static FloorMap? _tryBuild(Random rng, int seed, int floor, int count, int fogRooms) {
     final start = FloorMap.startCell;
     final rooms = <Cell, RoomNode>{
-      start: RoomNode(start, floor == 1 ? RoomType.weapon : RoomType.graveyard),
+      start: RoomNode(start, RoomType.start),
     };
-    // 시작 방(무기방)은 출구가 하나예요. 그 문 쪽 한 칸에만 방을 놓고,
-    // 시작 방의 나머지 세 옆칸에는 방을 만들지 않아요(사용자 결정 12/19).
-    final exitDir = Dir.values[rng.nextInt(4)];
-    final exit = start.step(exitDir);
-    rooms[exit] = RoomNode(exit, RoomType.graveyard);
-    rooms[start]!.doors.add(exitDir);
-    rooms[exit]!.doors.add(exitDir.opposite);
-    final blocked = {
-      for (final d in Dir.values)
-        if (d != exitDir) start.step(d),
-    };
-    final order = <Cell>[exit];
+    final order = <Cell>[start];
     var guard = 0;
     while (rooms.length < count + 1 && guard++ < 2000) {
       final from = order[rng.nextInt(order.length)];
@@ -170,7 +162,6 @@ class FloorGenerator {
         continue;
       }
       if (rooms.containsKey(to)) continue; // 이미 방이 있으면 건너뛰어요
-      if (blocked.contains(to)) continue; // 시작 방 옆칸은 비워 둬요
       rooms[to] = RoomNode(to, RoomType.graveyard);
       rooms[from]!.doors.add(d);
       rooms[to]!.doors.add(d.opposite);
@@ -190,7 +181,7 @@ class FloorGenerator {
         final cy = a.cell.y.compareTo(b.cell.y);
         return cy != 0 ? cy : a.cell.x.compareTo(b.cell.x);
       });
-    if (deadEnds.isEmpty) return null;
+    if (deadEnds.length < 3) return null; // 보스·보물·상점방이 모두 막다른 방이어야 해요
     deadEnds.first.type = RoomType.boss;
     if (!map.isFullyConnected) return null;
     if (!_placeSpecialRooms(map, rng, fogRooms)) return null;
@@ -210,13 +201,13 @@ class FloorGenerator {
       ..sort(byCell);
     if (free.length < 3 + fogRooms) return false;
     free.shuffle(rng);
-    // 보물방·상점방은 막다른 방에 먼저 놓아요(찾아가는 재미, 기본값).
+    // 보물방·상점방은 막다른 방(입구 1개)에만 놓아요(결정 12/19).
     final ends = free.where((r) => r.doors.length == 1).toList();
-    final middle = free.where((r) => r.doors.length > 1).toList();
-    final order = [...ends, ...middle];
-    order[0].type = RoomType.treasure;
-    order[1].type = RoomType.owlShop;
-    final rest = order.sublist(2)..shuffle(rng);
+    if (ends.length < 2) return false;
+    ends[0].type = RoomType.treasure;
+    ends[1].type = RoomType.owlShop;
+    final rest = free.where((r) => r.type == RoomType.graveyard).toList()..shuffle(rng);
+    if (rest.length < 1 + fogRooms) return false;
     rest[0].type = RoomType.trap;
     for (var i = 0; i < fogRooms; i++) {
       rest[1 + i].type = RoomType.fog;

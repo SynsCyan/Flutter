@@ -42,8 +42,12 @@ void main() {
 
   test('적을 다 잡으면 쓰러지는 소리와 문 열리는 소리', () {
     final run = FloorRun.start(seed: 7);
-    walkThroughDoor(run, run.room.doors.first);
+    walkThroughDoor(run, run.room.doors.first); // 무기방(지도 밖) → 빈 시작 방
+    expect(run.room.type, RoomType.start);
+    // 빈 시작 방에서 적이 있는 옆방(묘지 방)으로 가요.
+    walkThroughDoor(run, run.room.doors.firstWhere((d) => run.map.neighbor(run.room, d)!.type == RoomType.graveyard));
     expect(run.bgm, Bgm.dungeon);
+    expect(run.enemies, isNotEmpty);
     run.sounds.clear();
     for (final e in run.enemies) {
       e.hp = 0;

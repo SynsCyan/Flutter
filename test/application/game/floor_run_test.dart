@@ -9,6 +9,8 @@ import 'package:hello_world/domain/game/room_layout.dart';
 import 'package:hello_world/domain/game/tuning.dart';
 import 'package:hello_world/domain/game/weapon.dart';
 
+import 'special_rooms_test.dart' show leaveWeaponRoom;
+
 /// 문 쪽으로 걸어가서 옆방으로 넘어가요.
 void walkThroughDoor(FloorRun run, Dir d) {
   final before = run.room;
@@ -95,6 +97,7 @@ void main() {
 
   test('묘지 방에 들어가면 문이 닫히고, 적을 다 잡으면 열려요', () {
     final run = FloorRun.start(seed: 7);
+    leaveWeaponRoom(run);
     final d = run.room.doors.first;
     walkThroughDoor(run, d);
     expect(run.room.type.hasEnemies, isTrue, reason: '묘지·안개·함정·보스방은 적이 있어요');
@@ -176,6 +179,8 @@ void main() {
   test('무기방 → 보스방 끝까지: 쥐 왕을 이기면 제단, 특성 고르면 계단, 계단 = 1층 클리어', () {
     var offered = 0;
     final run = FloorRun.start(seed: 11, onAshOffered: (n) => offered += n);
+    walkThroughDoor(run, run.weaponRoom.doors.single); // 무기방(지도 밖) → 빈 시작 방
+    expect(run.room, run.map.start);
     for (final d in pathToBoss(run.map)) {
       walkThroughDoor(run, d);
       if (run.room.type != RoomType.boss) {
@@ -244,6 +249,7 @@ void main() {
 
   test('보스방에서 쥐 왕은 작은 쥐를 한 마리만 불러요', () {
     final run = FloorRun.start(seed: 11);
+    leaveWeaponRoom(run);
     for (final d in pathToBoss(run.map)) {
       walkThroughDoor(run, d);
       for (final e in run.enemies.where((e) => !e.kind.isBoss)) {

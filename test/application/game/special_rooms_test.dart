@@ -35,8 +35,21 @@ List<Dir> pathTo(FloorMap m, Cell target) {
   return path;
 }
 
+/// 1층 무기방(지도 밖 시작 화면)의 문으로 나가서 빈 시작 방으로 들어가요.
+void leaveWeaponRoom(FloorRun run) {
+  if (run.room != run.weaponRoom) return;
+  final d = run.weaponRoom.doors.single;
+  run.player.pos = run.layout.entryPoint(d);
+  final input = GameInput()..move = Vec(d.dx.toDouble(), d.dy.toDouble());
+  for (var i = 0; i < 60 && run.room == run.weaponRoom; i++) {
+    run.update(1 / 60, input);
+  }
+  expect(run.room, run.map.start, reason: '무기방 문으로 시작 방에 들어가요');
+}
+
 /// 적을 치우고 문 바로 안쪽에서 문으로 들어가요(함정은 건너뛰어요).
 void goToRoom(FloorRun run, RoomType type) {
+  leaveWeaponRoom(run);
   final target = run.map.rooms.values.firstWhere((r) => r.type == type).cell;
   for (final d in pathTo(run.map, target)) {
     for (final e in run.enemies) {
