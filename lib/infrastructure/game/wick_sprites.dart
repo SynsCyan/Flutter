@@ -103,6 +103,12 @@ class WickSprites {
       'chain'
     ])
       'decor_tr_$n',
+    // 빈 시작 방 장식, 보스 체력 막대, 층 안내 판(잼민이 12/24, tool/art/art_1224.py)
+    for (var i = 0; i <= 5; i++) 'decor_st_seal_$i',
+    for (final n in ['lamp', 'bench', 'candles', 'rug', 'ruin_tl', 'ruin_tr', 'ruin_bl', 'ruin_br']) 'decor_st_$n',
+    for (final n in ['frame', 'fill', 'fill_teal', 'lost', 'plate', 'skull', 'skull_crown']) 'ui_boss_$n',
+    'ui_floor_banner',
+    'ui_floor_banner_frost',
   ];
 
   /// 그림을 읽어요. 여러 번 불러도 한 번만 읽어요.

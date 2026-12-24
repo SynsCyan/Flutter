@@ -115,6 +115,7 @@ class WorldPainter {
     }
     canvas.restore();
     _bossBar(canvas, run);
+    _floorBanner(canvas, run);
   }
 
   static Offset _o(Vec v) => Offset(v.x, v.y);
@@ -502,7 +503,8 @@ class WorldPainter {
       canvas.drawRect(
           Rect.fromCenter(center: _o(p + const Vec(0, 3)), width: 14, height: 8), Paint()..color = WickColors.pedestal);
     }
-    if (w != null && _spr(canvas, HeroLayers.iconFor(w) ?? (w.isTwoHanded ? 'weapon_two' : 'weapon_one'), _o(p - const Vec(0, 9)))) {
+    if (w != null &&
+        _spr(canvas, HeroLayers.iconFor(w) ?? (w.isTwoHanded ? 'weapon_two' : 'weapon_one'), _o(p - const Vec(0, 9)))) {
       _text(canvas, w.koreanName, _o(p + const Vec(0, 13)), 6, WickColors.text, center: true);
     } else if (w != null) {
       final len = w.isTwoHanded ? 14.0 : 9.0;
@@ -711,7 +713,9 @@ class WorldPainter {
     final feet = _o(p.pos) + const Offset(0, Player.radius + 2);
     // 12/22: 맨손 루멘 + 무기 겹쳐 그리기. 새 그림이 있으면 이쪽으로 그려요.
     if (HeroLayers.draw(canvas, run, feet, d, moving && (_walkClock * 6).floor().isOdd, t)) {
-      if (p.isPickingUp) _pickupItem(canvas, p.pickupShow, feet - const Offset(0, 24), t, run.lastRelic?.name, p.weapon);
+      if (p.isPickingUp) {
+        _pickupItem(canvas, p.pickupShow, feet - const Offset(0, 24), t, run.lastRelic?.name, p.weapon);
+      }
       return true;
     }
     if (p.isPickingUp) {
@@ -738,8 +742,7 @@ class WorldPainter {
   }
 
   /// 머리 위로 든 물건. 반짝이는 빛 위에 물건 모양을 작게 그려요.
-  static void _pickupItem(Canvas canvas, PickupShow? what, Offset at, double t,
-      [String? relic, Weapon? weapon]) {
+  static void _pickupItem(Canvas canvas, PickupShow? what, Offset at, double t, [String? relic, Weapon? weapon]) {
     final glow = 0.35 + 0.15 * math.sin(t * 10);
     canvas.drawCircle(at, 7, Paint()..color = WickColors.lanternGlow.withValues(alpha: glow));
     switch (what) {
@@ -874,18 +877,92 @@ class WorldPainter {
           ..shader = Gradient.radial(pc, r, const [Color(0x22FF9A3A), Color(0x00000000)]));
   }
 
+  static Paint _alpha(double a) => Paint()
+    ..filterQuality = FilterQuality.none
+    ..color = Color.fromRGBO(255, 255, 255, a.clamp(0.0, 1.0));
+
+  static void _img(Canvas canvas, Image img, Rect dst, [Paint? paint]) =>
+      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), dst, paint ?? _pix);
+
+  // 보스가 맞은 만큼 크림색 띠가 잠깐 남았다가 따라 줄어요(방금 잃은 체력).
+  static Enemy? _lagBoss;
+  static double _lagHp = 0, _lagAt = 0;
+
   /// 보스 체력 막대(화면 아래 가운데). 영혼·기름·무기·유물은 양옆 판으로 옮겼어요.
+  /// 잼민이 막대 그림(12/24): 등불 달린 돌 틀, 빨간 채움, 크림색 "방금 잃은 체력" 띠, 이름판과 해골.
   static void _bossBar(Canvas canvas, FloorRun run) {
     final boss = run.boss;
-    if (boss != null) {
+    if (boss == null) {
+      _lagBoss = null;
+      return;
+    }
+    final ratio = (boss.hp / boss.kind.hp).clamp(0.0, 1.0).toDouble();
+    final t = run.elapsed;
+    if (!identical(_lagBoss, boss)) {
+      _lagBoss = boss;
+      _lagHp = boss.hp;
+    } else if (_lagHp > boss.hp) {
+      _lagHp -= (_lagHp - boss.hp) * ((t - _lagAt) * 3).clamp(0.0, 1.0);
+    } else {
+      _lagHp = boss.hp;
+    }
+    _lagAt = t;
+    final lag = (_lagHp / boss.kind.hp).clamp(0.0, 1.0).toDouble();
+
+    final sp = WickSprites.current;
+    final frame = sp?['ui_boss_frame'], fill = sp?['ui_boss_fill'], lost = sp?['ui_boss_lost'];
+    final plate = sp?['ui_boss_plate'], skull = sp?['ui_boss_skull'];
+    if (frame == null || fill == null || lost == null || plate == null) {
       const w = 120.0;
       const left = (screenWidth - w) / 2;
       _text(canvas, boss.kind.koreanName, const Offset(screenWidth / 2, screenHeight - 22), 6, WickColors.text,
           center: true);
       canvas.drawRect(const Rect.fromLTWH(left, screenHeight - 13, w, 4), Paint()..color = const Color(0xFF3A1214));
-      canvas.drawRect(Rect.fromLTWH(left, screenHeight - 13, w * (boss.hp / boss.kind.hp).clamp(0, 1), 4),
-          Paint()..color = WickColors.danger);
+      canvas.drawRect(Rect.fromLTWH(left, screenHeight - 13, w * ratio, 4), Paint()..color = WickColors.danger);
+      return;
     }
+    final fw = frame.width.toDouble(), fh = frame.height.toDouble();
+    final left = ((screenWidth - fw) / 2).roundToDouble(), top = screenHeight - fh - 3;
+    // 틀 안쪽 빈 곳(틀 그림 픽셀 기준): x 12~148, y 6~13
+    const inX = 12.0, inY = 6.0, inW = 136.0, inH = 7.0;
+    void strip(Image img, double r) {
+      if (r <= 0) return;
+      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width * r, img.height.toDouble()),
+          Rect.fromLTWH(left + inX, top + inY, inW * r, inH), _pix);
+    }
+
+    _img(canvas, frame, Rect.fromLTWH(left, top, fw, fh));
+    strip(lost, lag);
+    strip(fill, ratio);
+    final pw = plate.width.toDouble(), ph = plate.height.toDouble();
+    final pl = ((screenWidth - pw) / 2).roundToDouble(), pt = top - ph + 3;
+    _img(canvas, plate, Rect.fromLTWH(pl, pt, pw, ph));
+    if (skull != null) {
+      _img(canvas, skull,
+          Rect.fromLTWH(pl + 5, pt + (ph - skull.height) / 2, skull.width.toDouble(), skull.height.toDouble()));
+    }
+    _text(canvas, boss.kind.koreanName, Offset(screenWidth / 2 + 4, pt + ph / 2), 6.5, WickColors.text, center: true);
+  }
+
+  /// 층 안내 판: 1층을 시작할 때와 계단으로 내려갈 때 화면 위 가운데에 "N층"을 잠깐 보여요.
+  /// 5층은 서리 낀 판이에요.
+  static void _floorBanner(Canvas canvas, FloorRun run) {
+    final at = run.floorBannerAt;
+    if (at == null) return;
+    final age = run.elapsed - at;
+    if (age < 0 || age > FloorRun.floorBannerSeconds) return;
+    final a = age < 0.25
+        ? age / 0.25
+        : (age > FloorRun.floorBannerSeconds - 0.5 ? (FloorRun.floorBannerSeconds - age) / 0.5 : 1.0);
+    final drop = age < 0.25 ? (1 - age / 0.25) * -6 : 0.0;
+    final img = WickSprites.current?[run.floor >= 5 ? 'ui_floor_banner_frost' : 'ui_floor_banner'];
+    final cy = 30.0 + drop;
+    if (img != null) {
+      final w = img.width.toDouble(), h = img.height.toDouble();
+      _img(canvas, img, Rect.fromLTWH(((screenWidth - w) / 2).roundToDouble(), (cy - h / 2).roundToDouble(), w, h),
+          _alpha(a));
+    }
+    _text(canvas, '${run.floor}층', Offset(screenWidth / 2, cy), 11, const Color(0xFFFFF6D2), center: true, alpha: a);
   }
 
   static void _text(Canvas canvas, String s, Offset at, double size, Color color,
