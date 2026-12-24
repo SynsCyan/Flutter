@@ -77,8 +77,20 @@ class RoomDecor {
         const RoomDecor('decor_st_lamp', 192, 160, blockWidth: 6),
       ];
 
+  /// 2층부터 올빼미 상점방 왼쪽 아래 구석에 박쥐 화부가 앉아 있어요(잼민이 12/24).
+  /// 그 자리에 있던 촛대·저울은 빼고, 옆에 뼈 항아리 조각을 깔아요.
+  /// 'bat_idle_0'은 그릴 때 움직이는 그림(눈 깜빡임·말하기·영혼 넣기)으로 바꿔 그려요.
+  static const String batSprite = 'bat_idle_0';
+  static const double batX = 50, batBottom = 156;
+  static final List<RoomDecor> owlShopWithBat = [
+    for (final d in owlShop)
+      if (d.sprite != 'decor_owl_candles' && d.sprite != 'decor_owl_scale') d,
+    const RoomDecor('bat_rubble', 84, 158, flat: true),
+    const RoomDecor(batSprite, batX, batBottom, blockWidth: 26),
+  ];
+
   static List<RoomDecor> forRoom(RoomType type, {int floor = 1}) => switch (type) {
-        RoomType.owlShop => owlShop,
+        RoomType.owlShop => floor >= 2 ? owlShopWithBat : owlShop,
         RoomType.treasure => treasure,
         RoomType.start => start(floor),
         _ => const [],

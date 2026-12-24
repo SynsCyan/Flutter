@@ -14,6 +14,7 @@ import '../../domain/game/enemy.dart';
 import '../../domain/game/geometry.dart';
 import '../../domain/game/floor_map.dart';
 import '../../domain/game/room_layout.dart';
+import '../../domain/game/room_decor.dart';
 import '../../domain/game/special_rooms.dart';
 import '../../domain/game/tuning.dart';
 import '../../domain/game/weapon.dart';
@@ -55,6 +56,12 @@ class WorldPainter {
     _altarAndStairs(canvas, run, t);
     for (final w in run.puddles) {
       if (!run.isVisible(w.pos)) continue;
+      // 촛농 거인이 내려쳐 생긴 큰 웅덩이(12/24): 막 생김 → 퍼짐 → 가득 → 굳어서 흐려짐.
+      if (w.big) {
+        final k = 1 - w.ttl / w.maxTtl;
+        final f = k < 0.08 ? 0 : (k < 0.18 ? 1 : (k < 0.75 ? 2 : 3));
+        if (_spr(canvas, 'giantpuddle_$f', _o(w.pos))) continue;
+      }
       // 잼민이 촛농 웅덩이 2종(12/20). 자리마다 하나를 골라요.
       if (_spr(canvas, 'wax_${_hash(w.pos.x.round(), w.pos.y.round()) % 2}', _o(w.pos))) continue;
       canvas.drawOval(Rect.fromCenter(center: _o(w.pos), width: 13, height: 9), Paint()..color = WickColors.wax);
@@ -89,6 +96,14 @@ class WorldPainter {
     _specialObjects(canvas, run, t);
     _altarAndStairs(canvas, run, t);
     _frontPass = false;
+    for (final b in run.bones) {
+      // 해골 파수꾼이 던진 뼈: 4장을 돌려 가며 빙글빙글(12/24)
+      // 촛농 덩이(12/24 거인 버프): 2장을 번갈아, 날아가는 쪽으로 돌려 그려요.
+      if (b.glob && _spr(canvas, 'glob_${(b.age * 8).floor() % 2}', _o(b.pos), rotation: b.velocity.angle)) continue;
+      if (!_spr(canvas, 'bone_${(b.age * 14).floor() % 4}', _o(b.pos))) {
+        canvas.drawRect(Rect.fromCenter(center: _o(b.pos), width: 4, height: 2), Paint()..color = WickColors.text);
+      }
+    }
     for (final p in run.projectiles) {
       // 활 화살(12/23): 위를 가리키는 화살 그림을 날아가는 쪽으로 돌려요.
       if (p.arrow && _spr(canvas, 'wpn_arrow', _o(p.pos), rotation: p.velocity.angle + math.pi / 2)) continue;
@@ -450,15 +465,31 @@ class WorldPainter {
       if (d.flat != flat) continue;
       if (!flat && !_inPass(run, d.bottom)) continue;
       if (!run.isVisible(Vec(d.x, d.bottom - 6), margin: 14)) continue;
-      _spr(canvas, d.sprite, Offset(d.x, d.bottom), bottom: true);
+      final name = d.sprite == RoomDecor.batSprite ? _batFrame(run) : d.sprite;
+      _spr(canvas, name, Offset(d.x, d.bottom), bottom: true);
     }
+  }
+
+  /// 박쥐 화부(12/24): 보통은 화로 불이 일렁이고 가끔 눈을 깜빡여요. 가까이 가면 날개를 들고 말해요.
+  /// 영혼을 바꾸면 영혼이 화로에 들어가 불이 청록으로 타오르고, 재가 생기고, 인사해요(1.6초).
+  static String _batFrame(FloorRun run) {
+    final t = run.elapsed;
+    final ex = run.batExchangeAt;
+    if (ex != null && t - ex < 1.6) return 'bat_ex_${((t - ex) / 0.4).floor().clamp(0, 3)}';
+    if (run.nearbyInteractable == Interactable.bat) return (t * 1.5).floor().isEven ? 'bat_talk' : 'bat_nod';
+    return (t % 3.2) > 3.0 ? 'bat_idle_1' : 'bat_idle_0';
   }
 
   /// 맞음 불꽃(3장)·처치 연기(3장). 연기는 끝으로 갈수록 옅어져요.
   static void _effects(Canvas canvas, FloorRun run) {
     for (final f in run.effects) {
       final n = (f.progress * 3).floor().clamp(0, 2);
-      final name = f.kind == EffectKind.hit ? 'fx_hit_$n' : 'fx_smoke_$n';
+      final name = switch (f.kind) {
+        EffectKind.hit => 'fx_hit_$n',
+        EffectKind.smoke => 'fx_smoke_$n',
+        EffectKind.boneBreak => 'bonebreak_$n',
+        EffectKind.globSplat => 'glob_${(n + 1).clamp(2, 3)}',
+      };
       final img = WickSprites.current?[name];
       if (img == null) continue;
       final w = img.width.toDouble(), h = img.height.toDouble();
@@ -655,6 +686,9 @@ class WorldPainter {
       EnemyKind.sootRat => WickColors.rat,
       EnemyKind.waxBlob => WickColors.blob,
       EnemyKind.sootRatKing => WickColors.ratKing,
+      EnemyKind.skeletonGuard => WickColors.text,
+      EnemyKind.shadowMoth => WickColors.rat,
+      EnemyKind.waxGiant => WickColors.blob,
     };
     if (e.hurtFlash > 0) color = WickColors.text;
     final squash = e.state == EnemyState.crouch ? 0.75 : 1.0;
@@ -692,10 +726,45 @@ class WorldPainter {
       EnemyKind.sootRat => 'rat_${d}_$frame',
       EnemyKind.sootRatKing => 'ratking_${d}_$frame',
       EnemyKind.waxBlob => e.state == EnemyState.crouch ? 'blob_squash' : 'blob_$frame',
+      EnemyKind.skeletonGuard => 'skel_${d}_${_skeletonPose(e, frame)}',
+      EnemyKind.shadowMoth => e.hurtFlash > 0
+          ? 'moth_hurt'
+          : (e.state == EnemyState.drain
+              ? 'moth_drain_${(t * 8).floor() % 4}'
+              : 'moth_fly_${(t * 10 + e.pos.x * 0.1).floor() % 4}'),
+      EnemyKind.waxGiant => 'giant_${d}_${_giantPose(e, frame)}',
     };
+    // 나방은 바닥에서 조금 떠서 날아요(그림 가운데를 몸 위쪽에 맞춰요).
+    if (e.kind == EnemyKind.shadowMoth) {
+      return _spr(canvas, name, _o(e.pos) - const Offset(0, 5), flash: e.hurtFlash > 0 && !_hasSpr('moth_hurt'));
+    }
     final feet = _o(e.pos) + Offset(0, e.radius + 1);
     final flash = e.hurtFlash > 0 || (e.isTelegraphing && (t * 8).floor().isEven);
     return _spr(canvas, name, feet, bottom: true, flash: flash);
+  }
+
+  static bool _hasSpr(String name) => WickSprites.current?[name] != null;
+
+  static String _skeletonPose(Enemy e, int frame) {
+    if (e.hurtFlash > 0) return 'hurt';
+    return switch (e.state) {
+      EnemyState.windup => 'windup',
+      EnemyState.recover => 'throw',
+      _ => e.retreating ? 'back' : 'walk$frame',
+    };
+  }
+
+  static String _giantPose(Enemy e, int frame) {
+    if (e.hurtFlash > 0) return 'hurt';
+    return switch (e.state) {
+      EnemyState.crouch => 'raise',
+      EnemyState.recover when e.justSlammed => 'slam',
+      // 돌진: 전용 그림이 오기 전까지 걷는 그림으로 움츠림(깜빡임)·달리기·벽에 부딪혀 멈춤을 보여 줘요.
+      EnemyState.windup => 'walk1',
+      EnemyState.charge => 'walk${(e.stateTimer * 12).floor() % 2}',
+      EnemyState.dash => 'hurt',
+      _ => 'walk$frame',
+    };
   }
 
   static Vec? _lastPlayerPos;

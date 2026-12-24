@@ -20,7 +20,7 @@ class WeaponInfo {
         Weapon.whip => const WeaponInfo('2칸 앞까지 휘둘러요.', '멀리서 칠 수 있어요.', '피해가 약해요.'),
         Weapon.scythe => const WeaponInfo('몸 둘레를 한 바퀴 베어요.', '둘러싸여도 한 번에 쳐요.', '느리고 짧아요.'),
         Weapon.twoHandSword => const WeaponInfo('넓게 크게 베어요.', '세고 넓어요.', '느리고 랜턴 불꽃을 못 던져요.'),
-        Weapon.bow => const WeaponInfo('4칸 앞까지 화살을 쏴요.', '멀리서 안전하게 쳐요.', '약하고 랜턴 불꽃을 못 던져요.'),
+        Weapon.bow => const WeaponInfo('4칸 앞까지 화살을 쏴요.', '멀리서 안전하게 쳐요.', '약하고 느리게 쏘고, 랜턴 불꽃을 못 던져요.'),
         Weapon.staff => const WeaponInfo('6칸 불꽃을 쏘고, 맞은 적 둘레도 태워요.', '가장 멀리 닿고 여럿을 쳐요.', '쏠 때마다 기름이 들고 랜턴 불꽃을 못 던져요.'),
         Weapon.greatAxe => const WeaponInfo('앞을 넓게 내려찍어요.', '세고 적을 멀리 밀어내요.', '느리고 랜턴 불꽃을 못 던져요.'),
         Weapon.spear => const WeaponInfo('2칸 앞을 곧게 찔러요.', '멀리서 정확히 찔러요.', '좁고 랜턴 불꽃을 못 던져요.'),

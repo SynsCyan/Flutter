@@ -31,7 +31,7 @@ import 'game_input.dart';
 enum RunPhase { weaponSelect, playing, altarMenu, shopMenu, dead, cleared }
 
 /// 특수키로 쓸 수 있는 물건.
-enum Interactable { pedestal, altar, chest, spring, owl }
+enum Interactable { pedestal, altar, chest, spring, owl, bat }
 
 /// 특수키가 지금 하는 일. 버튼 아이콘도 이걸 따라 바뀌어요.
 enum SpecialAction { talk, select, dodge }
@@ -79,10 +79,27 @@ class Projectile {
 }
 
 class Puddle {
-  static const double radius = 6;
+  static const double smallRadius = 6, bigRadius = 12;
   final Vec pos;
   double ttl;
-  Puddle(this.pos, this.ttl);
+
+  /// 촛농 거인이 내려쳐서 생긴 큰 웅덩이(12/24)
+  final bool big;
+  final double maxTtl;
+  Puddle(this.pos, this.ttl, {this.big = false}) : maxTtl = ttl;
+  double get radius => big ? bigRadius : smallRadius;
+}
+
+/// 해골 파수꾼이 던진 뼈(12/24). 벽이나 주인공에 닿으면 부서져요.
+class Bone {
+  Vec pos;
+  final Vec velocity;
+  double travelLeft;
+  double age = 0;
+
+  /// 촛농 거인이 던진 촛농 덩이면 true(떨어진 곳에 웅덩이가 생겨요)
+  final bool glob;
+  Bone(this.pos, this.velocity, this.travelLeft, {this.glob = false});
 }
 
 enum DropKind { oil, ash, soulShard }
@@ -95,7 +112,7 @@ class Drop {
 }
 
 /// 잠깐 보였다 사라지는 효과(12/20 잼민이 전투 효과). 그림만 달라요.
-enum EffectKind { hit, smoke }
+enum EffectKind { hit, smoke, boneBreak, globSplat }
 
 class Effect {
   static const double hitTime = 0.18;
@@ -140,6 +157,7 @@ class FloorRun implements EnemyWorld {
   final List<Enemy> enemies = [];
   final List<Projectile> projectiles = [];
   final List<Puddle> puddles = [];
+  final List<Bone> bones = [];
   final List<Drop> drops = [];
   final List<FloatingText> texts = [];
   final List<Effect> effects = [];
@@ -298,6 +316,13 @@ class FloorRun implements EnemyWorld {
   /// 올빼미 상인 자리.
   Vec? get owlPos => room.type == RoomType.owlShop ? _featurePos : null;
 
+  /// 2층부터 올빼미 상점방 구석의 박쥐 화부(영혼 1칸 → 재)
+  Vec? get batPos =>
+      room.type == RoomType.owlShop && floor >= 2 ? const Vec(RoomDecor.batX, RoomDecor.batBottom - 10) : null;
+
+  /// 박쥐 화부와 마지막으로 바꾼 때(elapsed). 영혼을 화로에 넣는 그림을 보여 줘요.
+  double? batExchangeAt;
+
   /// 함정 방 끝 보상 자리(아직 안 받았을 때만).
   Vec? get trapLootPos {
     if (room.type != RoomType.trap || room.lootTaken || room.lootSide == 0) return null;
@@ -348,6 +373,7 @@ class FloorRun implements EnemyWorld {
       return room.trapLoot == TrapLoot.oilSpring ? Interactable.spring : Interactable.chest;
     }
     if (_near(owlPos)) return Interactable.owl;
+    if (_near(batPos)) return Interactable.bat;
     return null;
   }
 
@@ -358,7 +384,7 @@ class FloorRun implements EnemyWorld {
     if (!doorsOpen) return SpecialAction.dodge;
     return switch (nearbyInteractable) {
       null => SpecialAction.dodge,
-      Interactable.owl => SpecialAction.talk,
+      Interactable.owl || Interactable.bat => SpecialAction.talk,
       _ => SpecialAction.select,
     };
   }
@@ -399,11 +425,12 @@ class FloorRun implements EnemyWorld {
 
     for (final e in List.of(enemies)) {
       e.update(dt, this);
-      if (e.pos.distanceTo(player.pos) < e.radius + Player.radius - 1) {
+      if (e.kind.hurtsOnTouch && e.pos.distanceTo(player.pos) < e.radius + Player.radius - 1) {
         _hitPlayer(e.pos);
       }
     }
     _updateProjectiles(dt);
+    _updateBones(dt);
     _removeDead();
     _updatePuddles(dt);
     _updateDrops(dt);
@@ -512,6 +539,7 @@ class FloorRun implements EnemyWorld {
     projectiles.clear();
     effects.clear();
     puddles.clear();
+    bones.clear();
     drops.clear();
     player.pos =
         fromDoor == null ? RoomLayout.centerOf(layout.width ~/ 2, layout.height ~/ 2 + 1) : layout.entryPoint(fromDoor);
@@ -540,12 +568,13 @@ class FloorRun implements EnemyWorld {
     if (!room.cleared) {
       switch (room.type) {
         case RoomType.graveyard || RoomType.fog || RoomType.trap:
+          var i = 0;
           for (final s in layout.spawnsAwayFrom(player.pos)) {
-            final kind = s.kind == SpawnKind.rat ? EnemyKind.sootRat : EnemyKind.waxBlob;
-            enemies.add(Enemy(kind, RoomLayout.centerOf(s.x, s.y)));
+            enemies.add(Enemy(_spawnKind(s.kind, i++), RoomLayout.centerOf(s.x, s.y)));
           }
         case RoomType.boss:
-          enemies.add(Enemy(EnemyKind.sootRatKing, RoomLayout.centerOf(layout.width ~/ 2, 4)));
+          enemies.add(Enemy(
+              floor >= 2 ? EnemyKind.waxGiant : EnemyKind.sootRatKing, RoomLayout.centerOf(layout.width ~/ 2, 4)));
           sounds.add(Sfx.bossRoar);
         default:
           room.cleared = true; // 적이 없는 방
@@ -675,7 +704,25 @@ class FloorRun implements EnemyWorld {
         owlLine = null;
         phase = RunPhase.shopMenu;
         sounds.add(Sfx.uiClick);
+      case Interactable.bat:
+        _batExchange();
     }
+  }
+
+  /// 박쥐 화부: 영혼 1칸을 화로에 넣고 재 [Tuning.batAshPerSoul]개를 받아요.
+  /// 영혼이 1칸뿐이면 바꿔 주지 않아요(판이 끝나지 않게).
+  void _batExchange() {
+    final at = player.pos - const Vec(0, 12);
+    if (souls.current <= 1) {
+      texts.add(FloatingText('영혼이 하나뿐이면 못 바꿔 줘', at, ttl: 1.6));
+      sounds.add(Sfx.uiClick);
+      return;
+    }
+    souls.loseOne();
+    final ash = _gainAsh(Tuning.batAshPerSoul);
+    batExchangeAt = elapsed;
+    texts.add(FloatingText('영혼 1 → 재 +$ash', at, ttl: 1.6));
+    sounds.add(Sfx.ignite);
   }
 
   /// 보물방 상자: 기름 +40과 재 5, 그리고 아직 없는 예시 유물 하나.
@@ -1094,7 +1141,7 @@ class FloorRun implements EnemyWorld {
 
   // ───────────────────────── 바닥 물건·방 깨기 ─────────────────────────
 
-  bool _onPuddle(Vec p) => puddles.any((w) => w.pos.distanceTo(p) < Puddle.radius + 2);
+  bool _onPuddle(Vec p) => puddles.any((w) => w.pos.distanceTo(p) < w.radius + 2);
 
   void _updatePuddles(double dt) {
     for (final w in puddles) {
@@ -1200,6 +1247,40 @@ class FloorRun implements EnemyWorld {
     if (phase == RunPhase.altarMenu) phase = RunPhase.playing;
   }
 
+  /// 층마다 나오는 적. 1층은 쥐와 촛농 덩어리, 2층부터는 둘 중 하나씩을
+  /// 해골 파수꾼(쥐 자리)과 그림자 나방(촛농 덩어리 자리)으로 바꿔요(12/24).
+  EnemyKind _spawnKind(SpawnKind s, int index) {
+    if (floor < 2) return s == SpawnKind.rat ? EnemyKind.sootRat : EnemyKind.waxBlob;
+    final swap = index.isEven;
+    return switch (s) {
+      SpawnKind.rat => swap ? EnemyKind.skeletonGuard : EnemyKind.sootRat,
+      SpawnKind.blob => swap ? EnemyKind.shadowMoth : EnemyKind.waxBlob,
+    };
+  }
+
+  void _updateBones(double dt) {
+    for (final b in List.of(bones)) {
+      final step = b.velocity * dt;
+      b.pos = b.pos + step;
+      b.age += dt;
+      b.travelLeft -= step.length;
+      var gone = b.travelLeft <= 0 || _collides(b.pos, 2, playerMove: false);
+      if (!gone && b.pos.distanceTo(player.pos) < Player.radius + 3) {
+        _hitPlayer(b.pos);
+        gone = true;
+      }
+      if (gone) {
+        bones.remove(b);
+        if (b.glob) {
+          effects.add(Effect(EffectKind.globSplat, b.pos));
+          if (!_collides(b.pos, 3, playerMove: false)) puddles.add(Puddle(b.pos, 4));
+        } else {
+          effects.add(Effect(EffectKind.boneBreak, b.pos));
+        }
+      }
+    }
+  }
+
   // ───────────────────────── EnemyWorld (적이 쓰는 기능) ─────────────────────────
 
   @override
@@ -1223,4 +1304,48 @@ class FloorRun implements EnemyWorld {
 
   @override
   int get smallRatCount => enemies.where((e) => !e.kind.isBoss).length;
+
+  @override
+  void throwBone(Vec from, Vec dir) {
+    bones.add(Bone(from, dir * (EnemyKind.boneTilesPerSecond * tileSize), 8 * tileSize));
+    sounds.add(Sfx.swing);
+  }
+
+  @override
+  bool drainOil(double amount) {
+    if (lantern.oil <= 0) return false;
+    lantern.oil = (lantern.oil - amount).clamp(0, lantern.maxOil).toDouble();
+    return true;
+  }
+
+  @override
+  bool get mothsKeepAway => traits.contains(Trait.mothPowder);
+
+  @override
+  void waxSlam(Vec center) {
+    puddles.add(Puddle(center + const Vec(0, 6), 6, big: true));
+    for (var i = 0; i < 6; i++) {
+      final a = i * pi / 3 + rng.nextDouble() * 0.4;
+      final p = center + Vec(cos(a), sin(a)) * (2.2 * tileSize);
+      if (!_collides(p, 4, playerMove: false)) puddles.add(Puddle(p, 5, big: true));
+    }
+    effects.add(Effect(EffectKind.smoke, center));
+    sounds.add(Sfx.swingHeavy);
+    if (center.distanceTo(player.pos) < EnemyKind.giantSlamTiles * tileSize + Player.radius) _hitPlayer(center);
+  }
+
+  @override
+  void throwGlob(Vec from, Vec dir) {
+    bones.add(Bone(from, dir * (3.5 * tileSize), 5 * tileSize, glob: true));
+  }
+
+  @override
+  void waxSplash(Vec at) {
+    for (var i = 0; i < 3; i++) {
+      final p = at + Vec(rng.nextDouble() * 24 - 12, rng.nextDouble() * 24 - 12);
+      if (!_collides(p, 3, playerMove: false)) puddles.add(Puddle(p, 4));
+    }
+    effects.add(Effect(EffectKind.smoke, at));
+    sounds.add(Sfx.swingHeavy);
+  }
 }
