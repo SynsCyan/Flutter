@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hello_world/application/game/floor_run.dart';
 import 'package:hello_world/application/game/game_input.dart';
 import 'package:hello_world/domain/game/altar.dart';
+import 'package:hello_world/domain/game/character.dart';
+import 'package:hello_world/domain/game/weapon.dart';
 import 'package:hello_world/domain/game/enemy.dart';
 import 'package:hello_world/domain/game/floor_map.dart';
 import 'package:hello_world/domain/game/geometry.dart';
@@ -38,7 +40,7 @@ void main() {
     }
   });
 
-  test('2층: 전투방에 해골 파수꾼·그림자 나방이 섞여 나오고, 보스는 촛농 거인(체력 25)', () {
+  test('2층: 전투방에 해골 파수꾼·그림자 나방이 섞여 나오고, 보스는 촛농 거인(체력 35)', () {
     final run = floor2();
     final kinds = <EnemyKind>{};
     for (final r in run.map.rooms.values.where((r) => r.type == RoomType.graveyard || r.type == RoomType.fog)) {
@@ -50,7 +52,7 @@ void main() {
     expect(kinds.contains(EnemyKind.skeletonGuard) || kinds.contains(EnemyKind.shadowMoth), isTrue);
     rooms.goToRoom(run, RoomType.boss);
     expect(run.boss!.kind, EnemyKind.waxGiant);
-    expect(run.boss!.hp, 25);
+    expect(run.boss!.hp, 35);
   });
 
   test('해골 파수꾼: 거리를 두고 신호(뼈 들기) 뒤에 뼈를 던지고, 뼈에 맞으면 영혼이 줄어요', () {
@@ -136,5 +138,50 @@ void main() {
     run.update(1 / 60, GameInput()..pressSpecial());
     expect(run.souls.current, 1);
     expect(run.ashCarried, ash0 + Tuning.batAshPerSoul);
+  });
+
+  test('촛농 거인 돌진 → 내려치기 연계: 움츠림 신호 뒤 달리고, 끝나면 0.7초 신호 뒤 그 자리에서 내려쳐요', () {
+    final run = floor2();
+    rooms.goToRoom(run, RoomType.boss);
+    final giant = run.boss!;
+    final seen = <EnemyState>[];
+    var comboSlams = 0;
+    for (var i = 0; i < 60 * 14 && comboSlams == 0; i++) {
+      run.update(1 / 60, GameInput());
+      run.souls.current = run.souls.max;
+      if (seen.isEmpty || seen.last != giant.state) seen.add(giant.state);
+      if (giant.state == EnemyState.recover && giant.justSlammed && giant.comboSlam) comboSlams++;
+    }
+    expect(seen, containsAllInOrder([EnemyState.windup, EnemyState.charge, EnemyState.crouch, EnemyState.recover]));
+    expect(comboSlams, 1);
+    expect(EnemyKind.giantComboSlamSeconds, greaterThanOrEqualTo(0.6), reason: '돌진 뒤 피할 틈');
+  });
+
+  test('촛농 거인 내려치기는 촛농 덩이 3개를 던지고, 떨어진 곳에 웅덩이가 생겨요', () {
+    final run = floor2();
+    rooms.goToRoom(run, RoomType.boss);
+    final giant = run.boss!;
+    var maxGlobs = 0;
+    for (var i = 0; i < 60 * 8; i++) {
+      run.update(1 / 60, GameInput());
+      run.souls.current = run.souls.max;
+      final n = run.bones.where((b) => b.glob).length;
+      if (n > maxGlobs) maxGlobs = n;
+    }
+    expect(maxGlobs, 3);
+    expect(giant.isDead, isFalse);
+  });
+
+  test('활 너프: 피해 ×0.55, 간격 ×1.25. 그래도 1층은 활로 깰 만해요', () {
+    expect(Weapon.bow.damageMultiplier, 0.55);
+    expect(Weapon.bow.intervalMultiplier, 1.25);
+    for (final c in Character.values) {
+      final run = FloorRun.start(seed: 7, character: c);
+      run.player.weapon = Weapon.bow;
+      final perShot = run.attackDamage;
+      // 그을음 쥐는 2발 안에, 쥐 왕(체력 12)은 쉬지 않고 쏘면 15초 안에 쓰러뜨려요.
+      expect((EnemyKind.sootRat.hp / perShot).ceil(), lessThanOrEqualTo(2), reason: c.name);
+      expect((EnemyKind.sootRatKing.hp / perShot).ceil() * run.attackInterval, lessThan(15), reason: c.name);
+    }
   });
 }

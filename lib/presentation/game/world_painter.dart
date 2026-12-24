@@ -98,6 +98,8 @@ class WorldPainter {
     _frontPass = false;
     for (final b in run.bones) {
       // 해골 파수꾼이 던진 뼈: 4장을 돌려 가며 빙글빙글(12/24)
+      // 촛농 덩이(12/24 거인 버프): 2장을 번갈아, 날아가는 쪽으로 돌려 그려요.
+      if (b.glob && _spr(canvas, 'glob_${(b.age * 8).floor() % 2}', _o(b.pos), rotation: b.velocity.angle)) continue;
       if (!_spr(canvas, 'bone_${(b.age * 14).floor() % 4}', _o(b.pos))) {
         canvas.drawRect(Rect.fromCenter(center: _o(b.pos), width: 4, height: 2), Paint()..color = WickColors.text);
       }
@@ -486,6 +488,7 @@ class WorldPainter {
         EffectKind.hit => 'fx_hit_$n',
         EffectKind.smoke => 'fx_smoke_$n',
         EffectKind.boneBreak => 'bonebreak_$n',
+        EffectKind.globSplat => 'glob_${(n + 1).clamp(2, 3)}',
       };
       final img = WickSprites.current?[name];
       if (img == null) continue;
@@ -756,6 +759,10 @@ class WorldPainter {
     return switch (e.state) {
       EnemyState.crouch => 'raise',
       EnemyState.recover when e.justSlammed => 'slam',
+      // 돌진: 전용 그림이 오기 전까지 걷는 그림으로 움츠림(깜빡임)·달리기·벽에 부딪혀 멈춤을 보여 줘요.
+      EnemyState.windup => 'walk1',
+      EnemyState.charge => 'walk${(e.stateTimer * 12).floor() % 2}',
+      EnemyState.dash => 'hurt',
       _ => 'walk$frame',
     };
   }

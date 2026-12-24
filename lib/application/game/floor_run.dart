@@ -96,7 +96,10 @@ class Bone {
   final Vec velocity;
   double travelLeft;
   double age = 0;
-  Bone(this.pos, this.velocity, this.travelLeft);
+
+  /// 촛농 거인이 던진 촛농 덩이면 true(떨어진 곳에 웅덩이가 생겨요)
+  final bool glob;
+  Bone(this.pos, this.velocity, this.travelLeft, {this.glob = false});
 }
 
 enum DropKind { oil, ash, soulShard }
@@ -109,7 +112,7 @@ class Drop {
 }
 
 /// 잠깐 보였다 사라지는 효과(12/20 잼민이 전투 효과). 그림만 달라요.
-enum EffectKind { hit, smoke, boneBreak }
+enum EffectKind { hit, smoke, boneBreak, globSplat }
 
 class Effect {
   static const double hitTime = 0.18;
@@ -1268,7 +1271,12 @@ class FloorRun implements EnemyWorld {
       }
       if (gone) {
         bones.remove(b);
-        effects.add(Effect(EffectKind.boneBreak, b.pos));
+        if (b.glob) {
+          effects.add(Effect(EffectKind.globSplat, b.pos));
+          if (!_collides(b.pos, 3, playerMove: false)) puddles.add(Puddle(b.pos, 4));
+        } else {
+          effects.add(Effect(EffectKind.boneBreak, b.pos));
+        }
       }
     }
   }
@@ -1324,5 +1332,20 @@ class FloorRun implements EnemyWorld {
     effects.add(Effect(EffectKind.smoke, center));
     sounds.add(Sfx.swingHeavy);
     if (center.distanceTo(player.pos) < EnemyKind.giantSlamTiles * tileSize + Player.radius) _hitPlayer(center);
+  }
+
+  @override
+  void throwGlob(Vec from, Vec dir) {
+    bones.add(Bone(from, dir * (3.5 * tileSize), 5 * tileSize, glob: true));
+  }
+
+  @override
+  void waxSplash(Vec at) {
+    for (var i = 0; i < 3; i++) {
+      final p = at + Vec(rng.nextDouble() * 24 - 12, rng.nextDouble() * 24 - 12);
+      if (!_collides(p, 3, playerMove: false)) puddles.add(Puddle(p, 4));
+    }
+    effects.add(Effect(EffectKind.smoke, at));
+    sounds.add(Sfx.swingHeavy);
   }
 }

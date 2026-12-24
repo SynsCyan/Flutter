@@ -10,8 +10,13 @@
 //   너무 가까우면 뒤로 물러나요.
 // - 그림자 나방: 체력 2. 등불 빛을 따라 날아와 곁에 붙으면 기름을 빨아가요(몸에 닿아도 영혼은 안 깎여요).
 //   특성 '나방 분가루'가 있으면 3.5칸 안으로 다가오지 않아요.
-// - 촛농 거인(2층 보스): 체력 25. 천천히 따라오며 촛농을 흘리고, 3.5초마다 두 팔을 들어(1.2초 신호)
-//   내려쳐서 둘레에 큰 촛농 웅덩이를 만들어요. 내려칠 때 가까이 있으면 맞아요.
+// - 촛농 거인(2층 보스): 체력 35. 따라오며 촛농을 흘리고, 2.8초마다 둘 중 하나를 번갈아 해요.
+//   · 내려치기: 두 팔을 들어(1.1초 신호) 내려쳐서 둘레에 큰 촛농 웅덩이를 만들고 촛농 덩이 3개를 던져요.
+//     내려칠 때 2.2칸 안이면 맞아요.
+//   · 돌진 → 내려치기 연계(12/24 시안님 "돌진을 줘야겠어", "돌진하고 찍는공격 연계되게 해줘"):
+//     몸을 움츠려(0.9초 신호) 주인공 쪽으로 초당 6칸, 최대 1초 달려요. 벽에 부딪히면 촛농이 튀고 0.4초 휘청여요.
+//     달리기가 끝나면 바로 두 팔을 들어(0.7초 신호, 혼자 내려칠 때보다 짧음) 그 자리에서 내려쳐요.
+//   체력이 절반 아래로 내려가면 더 빨라지고(1.0 → 1.3칸/초) 쉬는 시간이 짧아져요(2.8 → 2.0초).
 //
 // 적은 "어디로 움직이고 싶은지"만 정하고, 벽에 부딪히는 처리는 EnemyWorld가 해요.
 import 'dart:math';
@@ -26,7 +31,8 @@ enum EnemyKind {
   sootRatKing('그을음 쥐 왕', hp: 12, radius: 12, tilesPerSecond: 1.3),
   skeletonGuard('해골 파수꾼', hp: 3, radius: 5, tilesPerSecond: 1.4),
   shadowMoth('그림자 나방', hp: 2, radius: 5, tilesPerSecond: 2.2),
-  waxGiant('촛농 거인', hp: 25, radius: 13, tilesPerSecond: 0.8);
+  // 12/24 시안님 "2층보스는 버프": 체력 25 → 35, 속도 0.8 → 1.0칸/초, 돌진 추가
+  waxGiant('촛농 거인', hp: 35, radius: 13, tilesPerSecond: 1.0);
 
   /// 돌진 속도(칸/초).
   static const double ratDashTiles = 7;
@@ -54,8 +60,12 @@ enum EnemyKind {
   /// 나방이 기름을 빠는 빠르기(초마다)와 빠는 거리(칸)
   static const double mothDrainPerSecond = 6, mothDrainTiles = 1.3, mothAvoidTiles = 3.5;
 
-  /// 촛농 거인이 내려칠 때 맞는 거리(칸)
-  static const double giantSlamTiles = 1.8;
+  /// 촛농 거인이 내려칠 때 맞는 거리(칸), 돌진 속도(칸/초)
+  static const double giantSlamTiles = 2.2;
+  static const double giantChargeTiles = 6;
+
+  /// 돌진 뒤 내려치기 신호 시간(초). 돌진이 끝나고 이만큼 피할 틈이 있어요.
+  static const double giantComboSlamSeconds = 0.7;
 }
 
 /// 적이 바깥 세상에 부탁하는 일들.
@@ -80,6 +90,12 @@ abstract class EnemyWorld {
 
   /// 촛농 거인이 내려쳐요(둘레에 큰 웅덩이, 가까우면 맞음).
   void waxSlam(Vec center);
+
+  /// 촛농 거인이 촛농 덩이를 던져요(떨어진 곳에 작은 웅덩이).
+  void throwGlob(Vec from, Vec dir);
+
+  /// 촛농 거인이 돌진하다 벽에 부딪혀 촛농이 튀어요.
+  void waxSplash(Vec at);
 }
 
 enum EnemyState { chase, windup, dash, crouch, charge, recover, drain }
@@ -106,6 +122,15 @@ class Enemy {
 
   /// 촛농 거인이 방금 내려쳤는지(recover 동안 내려친 자세로 그려요)
   bool justSlammed = false;
+
+  /// 촛농 거인이 다음에 할 공격이 돌진인지(내려치기와 번갈아 해요)
+  bool _nextIsCharge = false;
+
+  /// 돌진 뒤에 이어지는 내려치기인지(신호가 0.7초로 짧아요)
+  bool comboSlam = false;
+
+  /// 체력이 절반 아래인지(촛농 거인이 더 빨라져요)
+  bool get enraged => hp <= kind.hp / 2;
 
   Enemy(this.kind, this.pos)
       : hp = kind.hp,
@@ -277,6 +302,8 @@ class Enemy {
   }
 
   void _giantThink(double dt, EnemyWorld world) {
+    final speed = speedPx * (enraged ? 1.3 : 1.0);
+    final rest = enraged ? 2.0 : 2.8;
     _waxTimer += dt;
     if (_waxTimer >= 1.0 && state == EnemyState.chase) {
       _waxTimer = 0;
@@ -285,17 +312,45 @@ class Enemy {
     switch (state) {
       case EnemyState.chase:
         justSlammed = false;
-        _chase(dt, world, speedPx);
-        if (stateTimer >= 3.5) _enter(EnemyState.crouch);
+        _chase(dt, world, speed);
+        if (stateTimer >= rest) {
+          comboSlam = false;
+          _enter(_nextIsCharge ? EnemyState.windup : EnemyState.crouch);
+          _nextIsCharge = !_nextIsCharge;
+        }
       case EnemyState.crouch:
-        // 1.2초 동안 두 팔을 들어 "곧 내려쳐요" 신호를 줘요.
-        if (stateTimer >= 1.2) {
+        // 두 팔을 들어 "곧 내려쳐요" 신호를 줘요(혼자면 1.1초, 돌진 뒤 연계면 0.7초).
+        if (stateTimer >= (comboSlam ? EnemyKind.giantComboSlamSeconds : 1.1)) {
           world.waxSlam(pos);
+          final aim = (world.playerPos - pos).normalized;
+          for (final a in const [-0.35, 0.0, 0.35]) {
+            world.throwGlob(pos, Vec(aim.x * cos(a) - aim.y * sin(a), aim.x * sin(a) + aim.y * cos(a)));
+          }
           justSlammed = true;
           _enter(EnemyState.recover);
         }
+      case EnemyState.windup:
+        // 0.9초 움츠려 "곧 돌진해요" 신호. 방향은 신호가 끝날 때 정해요.
+        if (stateTimer >= 0.9) {
+          dashDir = (world.playerPos - pos).normalized;
+          _enter(EnemyState.charge);
+        }
+      case EnemyState.charge:
+        final blocked = world.moveEnemy(this, dashDir * (EnemyKind.giantChargeTiles * tileSize * dt));
+        if (blocked) {
+          world.waxSplash(pos + dashDir * radius);
+          _enter(EnemyState.dash); // 벽에 부딪혀 잠깐 휘청여요
+        } else if (stateTimer >= 1.0) {
+          comboSlam = true;
+          _enter(EnemyState.crouch); // 달리기가 끝나면 바로 내려치기로 이어져요
+        }
+      case EnemyState.dash:
+        if (stateTimer >= 0.4) {
+          comboSlam = true;
+          _enter(EnemyState.crouch);
+        }
       case EnemyState.recover:
-        if (stateTimer >= 0.9) _enter(EnemyState.chase);
+        if (stateTimer >= 0.8) _enter(EnemyState.chase);
       default:
         _enter(EnemyState.chase);
     }
