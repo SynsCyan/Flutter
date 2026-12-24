@@ -119,6 +119,7 @@ class FloatingText {
 
 class FloorRun implements EnemyWorld {
   final Character character;
+
   /// 지금 층의 지도. 계단으로 내려가면 새 지도로 바꿔요(12/23 2층).
   FloorMap map;
 
@@ -175,7 +176,14 @@ class FloorRun implements EnemyWorld {
     phase = RunPhase.playing;
     sounds.add(Sfx.doorsOpen);
     _enterRoom(map.start, null);
+    floorBannerAt = elapsed;
   }
+
+  /// 층 안내 판("1층", "2층")을 띄운 때(elapsed). 화면 위 가운데에 잠깐 보여요(잼민이 판, 12/24).
+  double? floorBannerAt;
+
+  /// 층 안내 판이 보이는 시간(초)
+  static const double floorBannerSeconds = 2.6;
 
   /// 1층 무기방: 지도 밖 시작 화면이에요(맵 구조 결정 12/19). 미니맵에 안 나오고,
   /// 출구(위쪽 문) 하나로 바둑판 한가운데의 빈 시작 방에 들어가요.
@@ -437,6 +445,7 @@ class FloorRun implements EnemyWorld {
         if (!_touchesDoor(p.pos, entry.key, entry.value, input.move)) continue;
         if (room == weaponRoom) {
           _enterRoom(map.start, null); // 무기방 문 → 빈 시작 방 한가운데에서 시작
+          floorBannerAt = elapsed;
           return;
         }
         final next = map.neighbor(room, entry.key);
@@ -471,7 +480,7 @@ class FloorRun implements EnemyWorld {
     texts.clear(); // 1층 방에 떠 있던 글자는 지워요
     sounds.add(Sfx.stairsOpen);
     _enterRoom(map.start, null);
-    texts.add(FloatingText('$floor층', player.pos - const Vec(0, 20), ttl: 2.5));
+    floorBannerAt = elapsed;
   }
 
   /// 문 칸 안에 들어갔거나, 문 쪽으로 밀면서 문 옆 벽에 붙어 있으면 문으로 쳐요.
@@ -572,7 +581,7 @@ class FloorRun implements EnemyWorld {
   }
 
   /// 이 방에 놓인 장식
-  List<RoomDecor> get decor => RoomDecor.forRoom(room.type);
+  List<RoomDecor> get decor => RoomDecor.forRoom(room.type, floor: floor);
 
   /// 칸보다 큰 물건(재단·올빼미 상인)이 막는 자리. (왼, 위, 오른, 아래) 픽셀 좌표예요.
   /// 다섯째 테스트 후기(12/20): 재단 위로 걸어 다닐 수 있었어요.

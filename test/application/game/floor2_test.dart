@@ -39,7 +39,7 @@ void main() {
     expect(run.traits, hasLength(1));
     expect(run.altar, isNull);
     expect(run.guardReady, isTrue, reason: '곰 방패는 층마다 다시 생겨요');
-    expect(run.texts.any((t) => t.text == '2층'), isTrue);
+    expect(run.floorBannerAt, isNotNull);
   });
 
   test('마지막 층의 계단 문은 끝(데모 끝 화면)이에요', () {
