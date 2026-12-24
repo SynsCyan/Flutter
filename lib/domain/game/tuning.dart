@@ -87,6 +87,9 @@ class Tuning {
   static const double treasureOil = 40;
   static const int treasureAsh = 5;
 
+  /// 2층부터 박쥐 화부: 영혼 1칸을 재 몇 개로 바꿔 주는지(기본값 12/24, 보물방 재 5보다 조금 적게)
+  static const int batAshPerSoul = 4;
+
   // ── 함정 방 (기본값) ──
   // 첫 테스트 후기(12/19): 가시를 조금 느리게(한 번 오르내리는 시간 2초 → 2.8초)
   static const double spikePeriod = 2.8; // 가시가 한 번 오르내리는 시간

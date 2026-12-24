@@ -109,6 +109,21 @@ class WickSprites {
     for (final n in ['frame', 'fill', 'fill_teal', 'lost', 'plate', 'skull', 'skull_crown']) 'ui_boss_$n',
     'ui_floor_banner',
     'ui_floor_banner_frost',
+    // 2층 적·보스·박쥐 화부(잼민이 12/24, tool/art/art_1224b.py)
+    for (final d in ['down', 'up', 'left', 'right'])
+      for (final p in ['walk0', 'walk1', 'windup', 'throw', 'hurt', 'back']) 'skel_${d}_$p',
+    for (var i = 0; i < 4; i++) 'bone_$i',
+    for (var i = 0; i < 3; i++) 'bonebreak_$i',
+    for (var i = 0; i < 4; i++) ...['moth_fly_$i', 'moth_drain_$i'],
+    'moth_hurt', 'moth_burn_0', 'moth_burn_1', 'moth_burn_2',
+    for (var i = 0; i < 3; i++) 'oildrop_$i',
+    for (final d in ['down', 'up', 'left', 'right'])
+      for (final p in ['walk0', 'walk1', 'raise', 'slam', 'hurt']) 'giant_${d}_$p',
+    for (var i = 0; i < 5; i++) 'giant_die_$i',
+    for (var i = 0; i < 4; i++) ...['giantpuddle_$i', 'glob_$i'],
+    'bat_idle_0', 'bat_idle_1', 'bat_talk', 'bat_nod',
+    for (var i = 0; i < 4; i++) 'bat_ex_$i',
+    'bat_brazier', 'bat_rubble',
   ];
 
   /// 그림을 읽어요. 여러 번 불러도 한 번만 읽어요.
