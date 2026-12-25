@@ -118,7 +118,7 @@ class WickSprites {
     'moth_hurt', 'moth_burn_0', 'moth_burn_1', 'moth_burn_2',
     for (var i = 0; i < 3; i++) 'oildrop_$i',
     for (final d in ['down', 'up', 'left', 'right'])
-      for (final p in ['walk0', 'walk1', 'raise', 'slam', 'hurt']) 'giant_${d}_$p',
+      for (final p in ['walk0', 'walk1', 'raise', 'slam', 'hurt', 'crouch', 'run0', 'run1', 'dazed']) 'giant_${d}_$p',
     for (var i = 0; i < 5; i++) 'giant_die_$i',
     for (var i = 0; i < 4; i++) ...['giantpuddle_$i', 'glob_$i'],
     'bat_idle_0', 'bat_idle_1', 'bat_talk', 'bat_nod',

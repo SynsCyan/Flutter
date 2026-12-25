@@ -111,3 +111,14 @@ for nm, cell in zip(names, rows[0] + rows[1]):
     save(shrink(cell.crop((10, 0, 278, 260)), S), nm)
 save(shrink(trim(bt.crop((380, 630, 490, 810))), S), "bat_brazier")
 save(shrink(trim(bt.crop((630, 680, 820, 800))), S), "bat_rubble")
+
+# ── 촛농 거인 돌진 자세(12/25, boss_wax_giant_charge.png): 4×4(아래·위·왼·오른 × 움츠림·달리기2·벽에 부딪힘) ──
+if os.path.exists(os.path.join(IN, "boss_wax_giant_charge.png")):
+    gc = keyed("boss_wax_giant_charge.png")
+    cells = grid(gc, 0, 1024, [(0, 256), (256, 512), (512, 768), (768, 1024)], 4)
+    # 달리기 그림 키를 걷는 그림(32px)과 같게 맞춰요.
+    run_h = sorted(trim(cells[r][c]).height for r in range(4) for c in (1, 2))[4]
+    S = 32 / run_h
+    for d, row in zip(DIRS, cells):
+        for p, cell in zip(("crouch", "run0", "run1", "dazed"), row):
+            save(shrink(trim(cell), S), f"giant_{d}_{p}")

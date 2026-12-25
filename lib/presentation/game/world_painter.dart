@@ -759,10 +759,10 @@ class WorldPainter {
     return switch (e.state) {
       EnemyState.crouch => 'raise',
       EnemyState.recover when e.justSlammed => 'slam',
-      // 돌진: 전용 그림이 오기 전까지 걷는 그림으로 움츠림(깜빡임)·달리기·벽에 부딪혀 멈춤을 보여 줘요.
-      EnemyState.windup => 'walk1',
-      EnemyState.charge => 'walk${(e.stateTimer * 12).floor() % 2}',
-      EnemyState.dash => 'hurt',
+      // 돌진(잼민이 돌진 자세 12/25): 움츠림 → 달리기 2장 → 벽에 부딪혀 어지러움
+      EnemyState.windup => 'crouch',
+      EnemyState.charge => 'run${(e.stateTimer * 12).floor() % 2}',
+      EnemyState.dash => 'dazed',
       _ => 'walk$frame',
     };
   }
